@@ -4,7 +4,10 @@ import type {
   HistoryItem,
   StartDownloadRequest,
   StartDownloadResult,
-  VideoMeta
+  VideoMeta,
+  TempoResult,
+  KeyResult,
+  AnalysisErrorCode
 } from '@shared/types'
 
 const api = {
@@ -38,10 +41,12 @@ const api = {
 
   clearHistory: (): Promise<HistoryItem[]> => ipcRenderer.invoke('history:clear'),
 
-  analyzeHistory: (
-    id: string
-  ): Promise<{ bpm: number | null; key: string | null } | null> =>
-    ipcRenderer.invoke('history:analyze', id),
+  // Analysis
+  checkTempo: (filePath: string): Promise<{ ok: true; data: TempoResult } | { ok: false; code: AnalysisErrorCode }> =>
+    ipcRenderer.invoke('analysis:tempo', filePath),
+
+  checkKey: (filePath: string): Promise<{ ok: true; data: KeyResult } | { ok: false; code: AnalysisErrorCode }> =>
+    ipcRenderer.invoke('analysis:key', filePath),
 
   // Native drag (one-way message, no response needed)
   startDrag: (filePath: string, iconPath?: string): void => {

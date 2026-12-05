@@ -5,8 +5,7 @@ import { BrowserWindow } from 'electron'
 import { getBinPath, binaryExists } from './paths'
 import { getOutputDir } from './settings'
 import { sanitizeFileName, buildUniqueBaseName } from './fileManager'
-import { addHistory, updateAnalysis } from './history'
-import { analyzeAudio } from './analyzer'
+import { addHistory } from './history'
 import { cacheThumbnail } from './thumbnailCache'
 import type {
   DownloadEvent,
@@ -320,14 +319,6 @@ proc.on('close', async (code) => {
         filePath: finalPath,
         fileName,
         size: stats.size
-      })
-
-      // Analyze tempo + key in the background. This runs after the "done"
-      // event so the UI shows the file immediately; results arrive via a
-      // dedicated "analysis" event once analysis finishes.
-      void analyzeAudio(finalPath).then((analysis) => {
-        updateAnalysis(historyItem.id, analysis.bpm, analysis.key)
-        send({ taskId, type: 'analysis', bpm: analysis.bpm, key: analysis.key })
       })
     } catch {
       send({ taskId, type: 'error', code: 'OUTPUT_MISSING' })

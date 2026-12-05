@@ -62,3 +62,17 @@ export function updateAnalysis(
   store.set('items', next)
   return next[idx]
 }
+
+// Update history with full analysis results (bpm, alternatives, key, camelot)
+export function updateHistoryAnalysis(
+  filePath: string,
+  patch: { bpm?: number | null; bpmAlternatives?: number[] | null; key?: string | null; camelot?: string | null }
+): HistoryItem | null {
+  const current = store.get('items')
+  const idx = current.findIndex((i) => i.filePath === filePath)
+  if (idx === -1) return null
+  const next = [...current]
+  next[idx] = { ...next[idx], ...patch }
+  store.set('items', next)
+  return next[idx]
+}

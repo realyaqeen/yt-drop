@@ -7,7 +7,7 @@ import {
   useState,
   ReactNode
 } from 'react'
-import { ErrorCode, Mp4Quality, OutputFormat } from '../types'
+import { ErrorCode, Mp4Quality, OutputFormat, AnalysisErrorCode } from '../types'
 
 export type Language = 'en' | 'ar'
 
@@ -51,6 +51,16 @@ interface Strings {
   keyLabel: string
   noKey: string
   reanalyze: string
+  checkTempo: string
+  checkKey: string
+  checkingTempo: string
+  checkingKey: string
+  bpmLabel: string
+  keyDetails: string
+  tempoAlternatives: string
+  recheck: string
+  copied: string
+  copyFailed: string
 }
 
 const en: Strings = {
@@ -90,7 +100,17 @@ const en: Strings = {
   analyzingShort: 'Analyzing',
   keyLabel: 'Key',
   noKey: 'No key',
-  reanalyze: 'Analyze'
+  reanalyze: 'Analyze',
+  checkTempo: 'Check Tempo',
+  checkKey: 'Check Key',
+  checkingTempo: 'Checking tempo…',
+  checkingKey: 'Checking key…',
+  bpmLabel: 'BPM',
+  keyDetails: 'Key',
+  tempoAlternatives: 'Alternatives',
+  recheck: 'Re-check',
+  copied: 'Copied!',
+  copyFailed: 'Failed to copy'
 }
 
 const ar: Strings = {
@@ -130,7 +150,17 @@ const ar: Strings = {
   analyzingShort: 'بيتم التحليل',
   keyLabel: 'المقام',
   noKey: 'مفيش مقام',
-  reanalyze: 'تحليل'
+  reanalyze: 'تحليل',
+  checkTempo: 'اعرف السرعة',
+  checkKey: 'اعرف المفتاح',
+  checkingTempo: 'بأحلل السرعة…',
+  checkingKey: 'بأحلل المفتاح…',
+  bpmLabel: 'BPM',
+  keyDetails: 'المفتاح',
+  tempoAlternatives: 'بدائل',
+  recheck: 'إعادة التحليل',
+  copied: 'تم النسخ!',
+  copyFailed: 'فشل النسخ'
 }
 
 const dictionaries: Record<Language, Strings> = { en, ar }
@@ -163,9 +193,34 @@ const errorAr: Record<ErrorCode, string> = {
   UNKNOWN: 'حصل خطأ غير متوقع. جرّب تاني.'
 }
 
+const analysisErrorEn: Record<AnalysisErrorCode, string> = {
+  INVALID_FILE: 'This is not a valid audio/video file.',
+  FILE_NOT_FOUND: 'The file was not found.',
+  UNSUPPORTED_FORMAT: 'This file format is not supported for analysis.',
+  DECODE_FAILED: 'Failed to decode audio from the file.',
+  AUDIO_TOO_SHORT: 'Audio is too short for reliable analysis (minimum 5 seconds).',
+  ESSENTIA_ERROR: 'Analysis engine error. Please try again.',
+  UNKNOWN: 'An unexpected error happened during analysis. Try again.'
+}
+
+const analysisErrorAr: Record<AnalysisErrorCode, string> = {
+  INVALID_FILE: 'الملف ده مش ملف صوتي/فيديو صحيح.',
+  FILE_NOT_FOUND: 'الملف مش موجود.',
+  UNSUPPORTED_FORMAT: 'صيغة الملف دي مش مدعومة للتحليل.',
+  DECODE_FAILED: 'فشل في فك تشفير الصوت من الملف.',
+  AUDIO_TOO_SHORT: 'الصوت قصير جداً للتحليل (الحد الأدنى 5 ثواني).',
+  ESSENTIA_ERROR: 'خطأ في محرك التحليل. جرّب تاني.',
+  UNKNOWN: 'حصل خطأ غير متوقع أثناء التحليل. جرّب تاني.'
+}
+
 const errorDict: Record<Language, Record<ErrorCode, string>> = {
   en: errorEn,
   ar: errorAr
+}
+
+const analysisErrorDict: Record<Language, Record<AnalysisErrorCode, string>> = {
+  en: analysisErrorEn,
+  ar: analysisErrorAr
 }
 
 interface I18nContextValue {
@@ -173,6 +228,7 @@ interface I18nContextValue {
   setLang: (lang: Language) => void
   t: Strings
   fmtError: (code: ErrorCode) => string
+  fmtAnalysisError: (code: AnalysisErrorCode) => string
   fmtQuality: (q: Mp4Quality) => string
   fmtFormatLabel: (f: OutputFormat) => string
   fmtFormatHint: (f: OutputFormat) => string
@@ -217,6 +273,7 @@ export function I18nProvider({ children }: { children: ReactNode }): JSX.Element
       setLang,
       t: dict,
       fmtError: (code) => errorDict[lang][code] ?? errorDict[lang].UNKNOWN,
+      fmtAnalysisError: (code) => analysisErrorDict[lang][code] ?? analysisErrorDict[lang].UNKNOWN,
       fmtQuality: (q) => (q === 'best' ? dict.qualityAuto : `${q}${dict.qualityP}`),
       fmtFormatLabel: (f) => (f === 'mp3' ? 'MP3' : f === 'wav' ? 'WAV' : 'MP4'),
       fmtFormatHint: (f) =>

@@ -3,6 +3,7 @@ import AnalysisBadges from './AnalysisBadges'
 import { OutputFormat } from '../types'
 import { formatSize } from '../i18n'
 import { useI18n } from '../i18n'
+import { useState } from 'react'
 
 interface CompletedCardProps {
   fileName: string
@@ -11,9 +12,13 @@ interface CompletedCardProps {
   format: OutputFormat
   size: number
   bpm?: number | null
+  bpmAlternatives?: number[] | null
   key?: string | null
+  camelot?: string | null
   analyzing?: boolean
   onShowInFolder: () => void
+  onCheckTempo: () => void
+  onCheckKey: () => void
 }
 
 function CompletedCard({
@@ -23,11 +28,32 @@ function CompletedCard({
   format,
   size,
   bpm,
+  bpmAlternatives,
   key,
+  camelot,
   analyzing,
-  onShowInFolder
+  onShowInFolder,
+  onCheckTempo,
+  onCheckKey
 }: CompletedCardProps): JSX.Element {
   const { t } = useI18n()
+  const [analyzingTempo, setAnalyzingTempo] = useState(false)
+  const [analyzingKey, setAnalyzingKey] = useState(false)
+
+  const handleCheckTempo = async () => {
+    setAnalyzingTempo(true)
+    await onCheckTempo()
+    setAnalyzingTempo(false)
+  }
+
+  const handleCheckKey = async () => {
+    setAnalyzingKey(true)
+    await onCheckKey()
+    setAnalyzingKey(false)
+  }
+
+  const hasStoredTempo = bpm != null
+  const hasStoredKey = key != null
 
   return (
     <DraggableFile
@@ -46,7 +72,18 @@ function CompletedCard({
           {format.toUpperCase()}
           {size > 0 ? ` · ${formatSize(size)}` : ''} · {t.dragOut}
         </p>
-        <AnalysisBadges bpm={bpm} key={key} analyzing={analyzing} />
+        <AnalysisBadges
+          bpm={bpm}
+          bpmAlternatives={bpmAlternatives}
+          key={key}
+          camelot={camelot}
+          analyzingTempo={analyzing || analyzingTempo}
+          analyzingKey={analyzing || analyzingKey}
+          onCheckTempo={handleCheckTempo}
+          onCheckKey={handleCheckKey}
+          hasStoredTempo={hasStoredTempo}
+          hasStoredKey={hasStoredKey}
+        />
       </div>
 
       <button

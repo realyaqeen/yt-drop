@@ -1,20 +1,119 @@
-// Analyzes a downloaded audio/video file for tempo (BPM) and musical key.
-// Uses the already-bundled ffmpeg.exe to decode audio to raw mono PCM at a
-// fixed sample rate, then runs pure DSP (see dsp.ts). No new dependencies.
+// Audio analysis using Essentia.js via worker thread.
+// Decodes audio to mono float32 @ 44100 Hz using bundled ffmpeg.exe,
+// then offloads BPM/key analysis to a worker thread so the UI never freezes.
+
 import { spawn } from 'child_process'
+import { Worker } from 'worker_threads'
 import { getBinPath } from './paths'
-import { FFT, detectTempo, detectKey, AnalysisResult } from './dsp'
+import { join } from 'path'
+import { app } from 'electron'
+import type { TempoResult, KeyResult, AnalysisErrorCode } from '@shared/types'
 
-const TARGET_RATE = 22050 // mono PCM sample rate (Hz)
-const FFT_SIZE = 2048
-const HOP_SIZE = 1024 // 50% overlap
-const HOP_DURATION = HOP_SIZE / TARGET_RATE // seconds per onset frame
-const MAX_FRAMES = 12000 // cap ~5.5 minutes so very long files stay bounded
-const MIN_RMS = 0.001 // ignore near-silent frames for key chroma
-const MAX_DECODE_SECONDS = 300 // hard cap on decoded audio
+const TARGET_RATE = 44100 // mono PCM sample rate (Hz) - required by RhythmExtractor2013
+const MAX_DECODE_SECONDS = 360 // cap decoded audio at 6 minutes
+const MIN_DECODE_SECONDS = 5 // minimum audio duration for reliable analysis
 
-export function analyzeAudio(filePath: string): Promise<AnalysisResult> {
-  return new Promise((resolve) => {
+// Cache for decoded PCM (one entry - most recent file)
+interface PcmCacheEntry {
+  filePath: string
+  audioData: Float32Array
+  sampleRate: number
+  duration: number
+}
+
+let pcmCache: PcmCacheEntry | null = null
+
+// Worker management
+let analysisWorker: Worker | null = null
+let workerReady = false
+const pendingRequests = new Map<number, {
+  resolve: (value: any) => void
+  reject: (error: Error) => void
+}>()
+let requestCounter = 0
+
+function getWorkerPath(): string {
+  if (app.isPackaged) {
+    return join(process.resourcesPath, 'app.asar.unpacked', 'out', 'main', 'analysisWorker.js')
+  }
+  return join(__dirname, 'analysisWorker.js')
+}
+
+function getWorker(): Worker {
+  if (analysisWorker) return analysisWorker
+
+  // Lazy-start the worker
+  const workerPath = getWorkerPath()
+  analysisWorker = new Worker(workerPath)
+
+  analysisWorker.on('message', (msg: any) => {
+    if (msg.type === 'ready') {
+      workerReady = true
+      return
+    }
+
+    const pending = pendingRequests.get(msg.requestId)
+    if (!pending) return
+
+    if (msg.error) {
+      pending.reject(new Error(msg.error))
+    } else {
+      pending.resolve(msg.data)
+    }
+    pendingRequests.delete(msg.requestId)
+  })
+
+  analysisWorker.on('error', (err) => {
+    console.error('Analysis worker error:', err)
+    // Reject all pending requests
+    for (const [, pending] of pendingRequests) {
+      pending.reject(err)
+    }
+    pendingRequests.clear()
+    workerReady = false
+  })
+
+  analysisWorker.on('exit', (code) => {
+    if (code !== 0) {
+      console.error(`Analysis worker exited with code ${code}`)
+    }
+    analysisWorker = null
+    workerReady = false
+    // Reject all pending requests
+    for (const [, pending] of pendingRequests) {
+      pending.reject(new Error('Worker exited unexpectedly'))
+    }
+    pendingRequests.clear()
+  })
+
+  return analysisWorker
+}
+
+function sendToWorker<T>(type: 'analyzeTempo' | 'analyzeKey', audioData: Float32Array, sampleRate: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const worker = getWorker()
+    const requestId = ++requestCounter
+
+    pendingRequests.set(requestId, { resolve, reject })
+
+    // Transfer the audio buffer to avoid copying
+    worker.postMessage(
+      { type, audioData, sampleRate, requestId },
+      [audioData.buffer as ArrayBuffer]
+    )
+
+    // Timeout after 30 seconds
+    setTimeout(() => {
+      if (pendingRequests.has(requestId)) {
+        pendingRequests.delete(requestId)
+        reject(new Error('Analysis timeout'))
+      }
+    }, 30000)
+  })
+}
+
+export async function decodeAudioToPcm(filePath: string): Promise<Float32Array> {
+  return new Promise((resolve, reject) => {
     const ffmpeg = getBinPath('ffmpeg.exe')
     const args = [
       '-hide_banner',
@@ -23,50 +122,31 @@ export function analyzeAudio(filePath: string): Promise<AnalysisResult> {
       '-i', filePath,
       '-ac', '1',
       '-ar', String(TARGET_RATE),
-      '-f', 's16le',
-      '-acodec', 'pcm_s16le',
+      '-f', 'f32le',
       'pipe:1'
     ]
 
     let settled = false
-    const finish = (result: AnalysisResult): void => {
+    const finish = (result: Float32Array | Error) => {
       if (settled) return
       settled = true
-      resolve(result)
+      if (result instanceof Error) reject(result)
+      else resolve(result)
     }
 
     let proc
     try {
       proc = spawn(ffmpeg, args, { windowsHide: true })
-    } catch {
-      finish({ bpm: null, key: null })
+    } catch (err) {
+      finish(new Error('Failed to spawn ffmpeg'))
       return
     }
 
-    // Grow a flat mono sample buffer.
-    const capacity = TARGET_RATE * MAX_DECODE_SECONDS
-    let samples = new Float64Array(capacity)
-    let count = 0
-    let leftover = Buffer.alloc(0)
+    const chunks: Buffer[] = []
     let decodeError = false
 
-    const pushSample = (s: number): void => {
-      if (count >= samples.length) {
-        const next = new Float64Array(samples.length * 2)
-        next.set(samples)
-        samples = next
-      }
-      samples[count++] = s
-    }
-
     proc.stdout.on('data', (chunk: Buffer) => {
-      const buf = Buffer.concat([leftover, chunk])
-      const bytesPerSample = 2
-      const usable = buf.length - (buf.length % bytesPerSample)
-      for (let i = 0; i + bytesPerSample <= usable; i += bytesPerSample) {
-        pushSample(buf.readInt16LE(i) / 32768)
-      }
-      leftover = Buffer.from(buf.subarray(usable))
+      chunks.push(chunk)
     })
 
     proc.stderr.on('data', () => {
@@ -74,94 +154,96 @@ export function analyzeAudio(filePath: string): Promise<AnalysisResult> {
     })
 
     proc.on('error', () => {
-      finish({ bpm: null, key: null })
+      finish(new Error('ffmpeg process error'))
     })
 
-    proc.on('close', () => {
-      if (settled) return
-      if (decodeError || count < TARGET_RATE * 3) {
-        // Too short or undecodable — cannot estimate tempo reliably.
-        finish({ bpm: null, key: null })
+    proc.on('close', (code) => {
+      if (code !== 0 || decodeError) {
+        finish(new Error('ffmpeg decode failed'))
         return
       }
 
-      try {
-        const mono = samples.subarray(0, count)
-        finish(analyzePcm(mono))
-      } catch {
-        finish({ bpm: null, key: null })
+      if (chunks.length === 0) {
+        finish(new Error('No audio data decoded'))
+        return
       }
+
+      const buffer = Buffer.concat(chunks)
+      const float32Array = new Float32Array(buffer.buffer, buffer.byteOffset, buffer.byteLength / 4)
+
+      // Check minimum duration
+      const duration = float32Array.length / TARGET_RATE
+      if (duration < MIN_DECODE_SECONDS) {
+        finish(new Error(`Audio too short: ${duration.toFixed(1)}s (minimum ${MIN_DECODE_SECONDS}s)`))
+        return
+      }
+
+      finish(float32Array)
     })
   })
 }
 
-// Runs the DSP over the decoded mono samples.
-export function analyzePcm(mono: Float64Array): AnalysisResult {
-  // --- Spectral flux onset envelope (tempo) -------------------------------
-  const fft = new FFT(FFT_SIZE)
-  const re = new Float64Array(FFT_SIZE)
-  const im = new Float64Array(FFT_SIZE)
-  let prevMag: Float64Array | null = null
-  const onset: number[] = []
-  const chromaAcc = new Float64Array(12)
-
-  let readPos = 0
-  let frameCount = 0
-  const maxRead = Math.min(mono.length, MAX_FRAMES * HOP_SIZE)
-
-  while (readPos + FFT_SIZE <= maxRead) {
-    re.fill(0)
-    im.fill(0)
-    for (let i = 0; i < FFT_SIZE; i++) re[i] = mono[readPos + i]
-
-    // Apply a Hann window for spectral leakage suppression.
-    for (let i = 0; i < FFT_SIZE; i++) {
-      const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (FFT_SIZE - 1)))
-      re[i] *= w
-    }
-
-    fft.transform(re, im)
-
-    // Magnitude spectrum (bins 0..FFT_SIZE/2).
-    const half = FFT_SIZE / 2
-    const mag = new Float64Array(half)
-    for (let b = 0; b < half; b++) {
-      mag[b] = Math.sqrt(re[b] * re[b] + im[b] * im[b])
-    }
-
-    // Onset strength = positive spectral flux.
-    if (prevMag) {
-      let flux = 0
-      for (let b = 0; b < half; b++) {
-        const d = mag[b] - prevMag[b]
-        if (d > 0) flux += d
-      }
-      onset.push(flux)
-    }
-    prevMag = mag
-
-    // Accumulate a loudness-weighted chromagram (pitch classes 0..11).
-    let frameRms = 0
-    for (let i = 0; i < FFT_SIZE; i++) frameRms += re[i] * re[i]
-    frameRms = Math.sqrt(frameRms / FFT_SIZE)
-    if (frameRms > MIN_RMS) {
-      for (let b = 1; b < half; b++) {
-        const freq = (b / FFT_SIZE) * TARGET_RATE
-        if (freq < 60 || freq > 2000) continue // limit to the musical range
-        const midi = Math.round(69 + 12 * Math.log2(freq / 440))
-        const pc = ((midi % 12) + 12) % 12
-        chromaAcc[pc] += mag[b]
-      }
-    }
-
-    readPos += HOP_SIZE
-    frameCount++
-    if (frameCount >= MAX_FRAMES) break
+export async function getOrDecodePcm(filePath: string): Promise<Float32Array> {
+  // Check cache
+  if (pcmCache && pcmCache.filePath === filePath) {
+    return pcmCache.audioData
   }
 
-  const onsetArr = Float64Array.from(onset)
-  const bpm = detectTempo(onsetArr, HOP_DURATION)
-  const key = detectKey(chromaAcc)
+  // Decode fresh
+  const audioData = await decodeAudioToPcm(filePath)
+  const duration = audioData.length / TARGET_RATE
 
-  return { bpm, key }
+  pcmCache = {
+    filePath,
+    audioData,
+    sampleRate: TARGET_RATE,
+    duration
+  }
+
+  return audioData
+}
+
+export async function analyzeTempo(filePath: string): Promise<{ ok: true; data: TempoResult } | { ok: false; code: AnalysisErrorCode }> {
+  try {
+    const audioData = await getOrDecodePcm(filePath)
+    // Use a copy for the worker since we transfer the buffer
+    const audioCopy = new Float32Array(audioData)
+    const result = await sendToWorker<TempoResult>('analyzeTempo', audioCopy, TARGET_RATE)
+    return { ok: true, data: result }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    console.error('Tempo analysis failed:', message)
+
+    let code: AnalysisErrorCode = 'UNKNOWN'
+    if (message.includes('ffmpeg') || message.includes('decode')) code = 'DECODE_FAILED'
+    else if (message.includes('short') || message.includes('duration')) code = 'AUDIO_TOO_SHORT'
+    else if (message.includes('not found') || message.includes('ENOENT')) code = 'FILE_NOT_FOUND'
+
+    return { ok: false, code }
+  }
+}
+
+export async function analyzeKey(filePath: string): Promise<{ ok: true; data: KeyResult } | { ok: false; code: AnalysisErrorCode }> {
+  try {
+    const audioData = await getOrDecodePcm(filePath)
+    // Use a copy for the worker since we transfer the buffer
+    const audioCopy = new Float32Array(audioData)
+    const result = await sendToWorker<KeyResult>('analyzeKey', audioCopy, TARGET_RATE)
+    return { ok: true, data: result }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    console.error('Key analysis failed:', message)
+
+    let code: AnalysisErrorCode = 'UNKNOWN'
+    if (message.includes('ffmpeg') || message.includes('decode')) code = 'DECODE_FAILED'
+    else if (message.includes('short') || message.includes('duration')) code = 'AUDIO_TOO_SHORT'
+    else if (message.includes('not found') || message.includes('ENOENT')) code = 'FILE_NOT_FOUND'
+
+    return { ok: false, code }
+  }
+}
+
+// Clear cache (e.g., on app quit or when needed)
+export function clearPcmCache(): void {
+  pcmCache = null
 }

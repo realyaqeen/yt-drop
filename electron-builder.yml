@@ -24,6 +24,10 @@ extraResources:
       - yt-dlp.exe
       - ffmpeg.exe
 
+# essentia.js WASM files must not be packed into asar
+asarUnpack:
+  - node_modules/essentia.js/**
+
 win:
   target:
     - target: portable

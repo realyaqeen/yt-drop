@@ -52,7 +52,6 @@ export type DownloadEvent =
   | { taskId: string; type: 'status'; status: 'downloading' | 'converting' }
   | { taskId: string; type: 'progress'; percent: number; speed: string; eta: string }
   | { taskId: string; type: 'done'; filePath: string; fileName: string; size: number }
-  | { taskId: string; type: 'analysis'; bpm: number | null; key: string | null }
   | { taskId: string; type: 'error'; code: ErrorCode; detail?: string }
   | { taskId: string; type: 'cancelled' }
 
@@ -62,6 +61,31 @@ export const FORMAT_OPTIONS: { value: OutputFormat }[] = [
   { value: 'wav' },
   { value: 'mp4' }
 ]
+
+export type AnalysisErrorCode =
+  | 'INVALID_FILE'
+  | 'FILE_NOT_FOUND'
+  | 'UNSUPPORTED_FORMAT'
+  | 'DECODE_FAILED'
+  | 'AUDIO_TOO_SHORT'
+  | 'ESSENTIA_ERROR'
+  | 'UNKNOWN'
+
+export interface TempoResult {
+  bpm: number
+  alternatives: number[]
+  confidence: 'low' | 'medium' | 'high'
+}
+
+export interface KeyResult {
+  key: string
+  scale: 'major' | 'minor'
+  label: string
+  camelot: string
+  relative: string
+  confidence: 'low' | 'medium' | 'high'
+  strength: number
+}
 
 export interface HistoryItem {
   id: string            // unique id
@@ -76,5 +100,7 @@ export interface HistoryItem {
   size: number
   createdAt: string     // ISO
   bpm?: number | null   // detected tempo (filled after analysis)
+  bpmAlternatives?: number[] | null
   key?: string | null   // detected musical key (e.g. "A minor")
+  camelot?: string | null // camelot notation (e.g. "8A")
 }

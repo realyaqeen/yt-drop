@@ -4,16 +4,19 @@
   "description": "Minimal YouTube media downloader for Windows",
   "main": "./out/main/index.js",
   "author": "YAQEEN",
-  "license": "MIT",
+  "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "build:win": "npm run typecheck && electron-vite build && electron-builder --win" },
+    "build:win": "npm run typecheck && electron-vite build && electron-builder --win",
+    "test:analysis": "node scripts/make-fixtures.js && node scripts/test-analysis.js"
+  },
   "dependencies": {
-    "electron-store": "^8.2.0"
+    "electron-store": "^8.2.0",
+    "essentia.js": "^0.1.3"
   },
   "devDependencies": {
     "@types/node": "^20.14.9",
@@ -26,6 +29,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "typescript": "^5.5.2",
-    "vite": "^5.3.2"
+    "vite": "^5.3.2",
+    "tsx": "^4.16.2"
   }
 }

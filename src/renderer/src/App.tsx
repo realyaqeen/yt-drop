@@ -7,7 +7,7 @@ import HistoryPanel from './components/HistoryPanel'
 import VideoCard from './components/VideoCard'
 import CompletedCard from './components/CompletedCard'
 import OutputDirBar from './components/OutputDirBar'
-import { DownloadStatus, HistoryItem, Mp4Quality, OutputFormat, VideoMeta } from './types'
+import { DownloadStatus, HistoryItem, Mp4Quality, OutputFormat, VideoMeta, TempoResult, KeyResult, AnalysisErrorCode } from './types'
 import { isYouTubeUrl, normalizeYouTubeUrl } from './utils/youtube'
 import { useI18n } from './i18n'
 
@@ -17,11 +17,13 @@ interface CompletedFile {
   format: OutputFormat
   size: number
   bpm?: number | null
+  bpmAlternatives?: number[] | null
   key?: string | null
+  camelot?: string | null
 }
 
 function App(): JSX.Element {
-  const { t, fmtError } = useI18n()
+  const { t, fmtError, fmtAnalysisError } = useI18n()
   const [url, setUrl] = useState('')
   const [format, setFormat] = useState<OutputFormat>('mp3')
   const [quality, setQuality] = useState<Mp4Quality>('best')
@@ -66,11 +68,7 @@ function App(): JSX.Element {
   // Listen to live events coming from the download engine
   useEffect(() => {
     const unsubscribe = window.api.onDownloadEvent((event) => {
-      // Analysis events are matched by the last completed task's id even after
-      // taskIdRef is cleared, so results still land in the completed card.
-      if (event.type === 'analysis') {
-        if (event.taskId !== lastTaskIdRef.current) return
-      } else if (event.taskId !== taskIdRef.current) {
+      if (event.taskId !== taskIdRef.current) {
         return
       }
 
@@ -96,16 +94,6 @@ function App(): JSX.Element {
             size: event.size
           })
           // The main process already saved the item; refresh the list
-          window.api
-            .listHistory()
-            .then(setHistory)
-            .catch(() => {})
-          break
-        case 'analysis':
-          // Background analysis finished for the last download.
-          setCompleted((prev) =>
-            prev ? { ...prev, bpm: event.bpm, key: event.key } : prev
-          )
           window.api
             .listHistory()
             .then(setHistory)
@@ -246,19 +234,45 @@ function App(): JSX.Element {
     }
   }
 
-  const handleAnalyze = async (id: string): Promise<void> => {
-    const analysis = await window.api.analyzeHistory(id)
-    if (analysis) {
+  const handleCheckTempo = async (filePath: string): Promise<void> => {
+    const result = await window.api.checkTempo(filePath)
+    if (result.ok) {
       setHistory((prev) =>
-        prev.map((h) => (h.id === id ? { ...h, bpm: analysis.bpm, key: analysis.key } : h))
+        prev.map((h) =>
+          h.filePath === filePath
+            ? { ...h, bpm: result.data.bpm, bpmAlternatives: result.data.alternatives }
+            : h
+        )
       )
-      if (completed && completed.filePath) {
-        // If the analyzed item is the currently shown completed card, sync it.
-        const match = history.find((h) => h.id === id)
-        if (match && match.filePath === completed.filePath) {
-          setCompleted((prev) => (prev ? { ...prev, bpm: analysis.bpm, key: analysis.key } : prev))
-        }
-      }
+      // Update completed card if it matches
+      setCompleted((prev) =>
+        prev && prev.filePath === filePath
+          ? { ...prev, bpm: result.data.bpm, bpmAlternatives: result.data.alternatives }
+          : prev
+      )
+    } else {
+      alert(fmtAnalysisError(result.code))
+    }
+  }
+
+  const handleCheckKey = async (filePath: string): Promise<void> => {
+    const result = await window.api.checkKey(filePath)
+    if (result.ok) {
+      setHistory((prev) =>
+        prev.map((h) =>
+          h.filePath === filePath
+            ? { ...h, key: result.data.label, camelot: result.data.camelot }
+            : h
+        )
+      )
+      // Update completed card if it matches
+      setCompleted((prev) =>
+        prev && prev.filePath === filePath
+          ? { ...prev, key: result.data.label, camelot: result.data.camelot }
+          : prev
+      )
+    } else {
+      alert(fmtAnalysisError(result.code))
     }
   }
 
@@ -315,9 +329,13 @@ function App(): JSX.Element {
             format={completed.format}
             size={completed.size}
             bpm={completed.bpm}
+            bpmAlternatives={completed.bpmAlternatives}
             key={completed.key}
-            analyzing={completed.bpm == null && !completed.key}
+            camelot={completed.camelot}
+            analyzing={false}
             onShowInFolder={() => window.api.showInFolder(completed.filePath)}
+            onCheckTempo={() => handleCheckTempo(completed.filePath)}
+            onCheckKey={() => handleCheckKey(completed.filePath)}
           />
         )}
       </main>
@@ -334,7 +352,8 @@ function App(): JSX.Element {
         onRemove={handleRemoveHistory}
         onShowInFolder={(path) => window.api.showInFolder(path)}
         onClear={handleClearHistory}
-        onAnalyze={handleAnalyze}
+        onCheckTempo={handleCheckTempo}
+        onCheckKey={handleCheckKey}
       />
     </div>
   )

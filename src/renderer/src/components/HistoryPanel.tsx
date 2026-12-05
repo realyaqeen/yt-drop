@@ -9,7 +9,8 @@ interface HistoryPanelProps {
   onRemove: (id: string, deleteFile: boolean) => void
   onShowInFolder: (filePath: string) => void
   onClear: () => void
-  onAnalyze: (id: string) => void
+  onCheckTempo: (filePath: string) => Promise<void>
+  onCheckKey: (filePath: string) => Promise<void>
 }
 
 function HistoryPanel({
@@ -17,15 +18,22 @@ function HistoryPanel({
   onRemove,
   onShowInFolder,
   onClear,
-  onAnalyze
+  onCheckTempo,
+  onCheckKey
 }: HistoryPanelProps): JSX.Element {
   const { t } = useI18n()
   const [openId, setOpenId] = useState<string | null>(null)
-  const [analyzingId, setAnalyzingId] = useState<string | null>(null)
+  const [analyzingId, setAnalyzingId] = useState<{ id: string; type: 'tempo' | 'key' } | null>(null)
 
-  const handleAnalyze = async (id: string): Promise<void> => {
-    setAnalyzingId(id)
-    await onAnalyze(id)
+  const handleCheckTempo = async (id: string, filePath: string): Promise<void> => {
+    setAnalyzingId({ id, type: 'tempo' })
+    await onCheckTempo(filePath)
+    setAnalyzingId(null)
+  }
+
+  const handleCheckKey = async (id: string, filePath: string): Promise<void> => {
+    setAnalyzingId({ id, type: 'key' })
+    await onCheckKey(filePath)
     setAnalyzingId(null)
   }
 
@@ -54,9 +62,11 @@ function HistoryPanel({
         <ul className="history-list">
           {items.map((item) => {
             const isOpen = openId === item.id
-            const isAnalyzing = analyzingId === item.id
+            const isAnalyzingTempo = analyzingId?.id === item.id && analyzingId?.type === 'tempo'
+            const isAnalyzingKey = analyzingId?.id === item.id && analyzingId?.type === 'key'
             const hasBpm = item.bpm != null
             const hasKey = !!item.key
+            const hasCamelot = !!item.camelot
             const isAnalyzed = hasBpm || hasKey
 
             return (
@@ -95,23 +105,62 @@ function HistoryPanel({
                     </span>
                     <AnalysisBadges
                       bpm={item.bpm}
+                      bpmAlternatives={item.bpmAlternatives}
                       key={item.key}
-                      analyzing={isAnalyzing}
+                      camelot={item.camelot}
+                      analyzingTempo={isAnalyzingTempo}
+                      analyzingKey={isAnalyzingKey}
+                      hasStoredTempo={hasBpm}
+                      hasStoredKey={hasKey}
                     />
                   </button>
                 </div>
 
                 {isOpen && (
                   <div className="history-actions">
-                    {!isAnalyzed && (
+                    {!hasBpm && (
                       <button
                         type="button"
                         className="is-primary"
-                        onClick={() => handleAnalyze(item.id)}
-                        disabled={isAnalyzing}
+                        onClick={() => handleCheckTempo(item.id, item.filePath)}
+                        disabled={isAnalyzingTempo}
                       >
-                        {isAnalyzing ? t.analyzingShort : t.reanalyze}
+                        {isAnalyzingTempo ? t.checkingTempo : t.checkTempo}
                       </button>
+                    )}
+                    {!hasKey && (
+                      <button
+                        type="button"
+                        className="is-primary"
+                        onClick={() => handleCheckKey(item.id, item.filePath)}
+                        disabled={isAnalyzingKey}
+                      >
+                        {isAnalyzingKey ? t.checkingKey : t.checkKey}
+                      </button>
+                    )}
+                    {(hasBpm || hasKey) && (
+                      <>
+                        {hasBpm && (
+                          <button
+                            type="button"
+                            className="is-secondary"
+                            onClick={() => handleCheckTempo(item.id, item.filePath)}
+                            disabled={isAnalyzingTempo}
+                          >
+                            {t.recheck} {t.checkTempo.toLowerCase()}
+                          </button>
+                        )}
+                        {hasKey && (
+                          <button
+                            type="button"
+                            className="is-secondary"
+                            onClick={() => handleCheckKey(item.id, item.filePath)}
+                            disabled={isAnalyzingKey}
+                          >
+                            {t.recheck} {t.checkKey.toLowerCase()}
+                          </button>
+                        )}
+                      </>
                     )}
                     <button type="button" onClick={() => onShowInFolder(item.filePath)}>
                       {t.openFolder}

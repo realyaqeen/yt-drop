@@ -1,26 +1,29 @@
-Dependencies
+# Dependencies
 node_modules/
 
-Build output
+# Build output
 out/
 dist/
 release/
 
-Binaries (downloaded separately, not committed)
+# Binaries (downloaded separately, not committed)
 resources/bin/*.exe
 
-Logs
+# Logs
 *.log
 npm-debug.log*
 
-Environment / secrets
+# Environment / secrets
 .env
 .env.*
 
-OS files
+# OS files
 Thumbs.db
 .DS_Store
 
-Editor
+# Editor
 .vscode/*
 !.vscode/extensions.json
+
+# Test fixtures (generated synthetic audio)
+test-fixtures/

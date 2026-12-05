@@ -4,8 +4,8 @@ import { existsSync } from 'fs'
 import { fetchVideoMeta } from './metadata'
 import { startDownload, cancelDownload, cancelAll } from './downloader'
 import { getOutputDir, setOutputDir } from './settings'
-import { listHistory, removeHistory, clearHistory, updateAnalysis } from './history'
-import { analyzeAudio } from './analyzer'
+import { listHistory, removeHistory, clearHistory, updateHistoryAnalysis } from './history'
+import { analyzeTempo, analyzeKey } from './analyzer'
 import type { StartDownloadRequest } from '@shared/types'
 
 let mainWindow: BrowserWindow | null = null
@@ -112,14 +112,44 @@ app.whenReady().then(() => {
 
   ipcMain.handle('history:clear', () => clearHistory())
 
-  // Re-analyze an existing file for BPM + key (no re-download).
-  ipcMain.handle('history:analyze', async (_event, id: string) => {
-    if (typeof id !== 'string') return null
-    const item = listHistory().find((i) => i.id === id)
-    if (!item || !item.filePath) return null
-    const analysis = await analyzeAudio(item.filePath)
-    updateAnalysis(id, analysis.bpm, analysis.key)
-    return analysis
+  // Analysis: tempo (BPM)
+  ipcMain.handle('analysis:tempo', async (_event, filePath: string) => {
+    if (typeof filePath !== 'string' || !existsSync(filePath)) {
+      return { ok: false, code: 'FILE_NOT_FOUND' as const }
+    }
+    const ext = filePath.toLowerCase().split('.').pop()
+    if (!['mp3', 'wav', 'mp4', 'm4a', 'flac', 'ogg'].includes(ext || '')) {
+      return { ok: false, code: 'UNSUPPORTED_FORMAT' as const }
+    }
+    const result = await analyzeTempo(filePath)
+    if (result.ok) {
+      // Persist to history
+      updateHistoryAnalysis(filePath, {
+        bpm: result.data.bpm,
+        bpmAlternatives: result.data.alternatives
+      })
+    }
+    return result
+  })
+
+  // Analysis: key
+  ipcMain.handle('analysis:key', async (_event, filePath: string) => {
+    if (typeof filePath !== 'string' || !existsSync(filePath)) {
+      return { ok: false, code: 'FILE_NOT_FOUND' as const }
+    }
+    const ext = filePath.toLowerCase().split('.').pop()
+    if (!['mp3', 'wav', 'mp4', 'm4a', 'flac', 'ogg'].includes(ext || '')) {
+      return { ok: false, code: 'UNSUPPORTED_FORMAT' as const }
+    }
+    const result = await analyzeKey(filePath)
+    if (result.ok) {
+      // Persist to history
+      updateHistoryAnalysis(filePath, {
+        key: result.data.label,
+        camelot: result.data.camelot
+      })
+    }
+    return result
   })
 
   // Native drag-and-drop: starts a real OS drag so FL Studio accepts the drop
