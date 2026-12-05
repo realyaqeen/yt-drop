@@ -1,4 +1,5 @@
 import DraggableFile from './DraggableFile'
+import AnalysisBadges from './AnalysisBadges'
 import { OutputFormat } from '../types'
 import { formatSize } from '../i18n'
 import { useI18n } from '../i18n'
@@ -9,6 +10,9 @@ interface CompletedCardProps {
   iconPath?: string
   format: OutputFormat
   size: number
+  bpm?: number | null
+  key?: string | null
+  analyzing?: boolean
   onShowInFolder: () => void
 }
 
@@ -18,6 +22,9 @@ function CompletedCard({
   iconPath,
   format,
   size,
+  bpm,
+  key,
+  analyzing,
   onShowInFolder
 }: CompletedCardProps): JSX.Element {
   const { t } = useI18n()
@@ -39,6 +46,7 @@ function CompletedCard({
           {format.toUpperCase()}
           {size > 0 ? ` · ${formatSize(size)}` : ''} · {t.dragOut}
         </p>
+        <AnalysisBadges bpm={bpm} key={key} analyzing={analyzing} />
       </div>
 
       <button

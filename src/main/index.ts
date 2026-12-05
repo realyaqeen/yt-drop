@@ -4,7 +4,8 @@ import { existsSync } from 'fs'
 import { fetchVideoMeta } from './metadata'
 import { startDownload, cancelDownload, cancelAll } from './downloader'
 import { getOutputDir, setOutputDir } from './settings'
-import { listHistory, removeHistory, clearHistory } from './history'
+import { listHistory, removeHistory, clearHistory, updateAnalysis } from './history'
+import { analyzeAudio } from './analyzer'
 import type { StartDownloadRequest } from '@shared/types'
 
 let mainWindow: BrowserWindow | null = null
@@ -110,6 +111,16 @@ app.whenReady().then(() => {
   })
 
   ipcMain.handle('history:clear', () => clearHistory())
+
+  // Re-analyze an existing file for BPM + key (no re-download).
+  ipcMain.handle('history:analyze', async (_event, id: string) => {
+    if (typeof id !== 'string') return null
+    const item = listHistory().find((i) => i.id === id)
+    if (!item || !item.filePath) return null
+    const analysis = await analyzeAudio(item.filePath)
+    updateAnalysis(id, analysis.bpm, analysis.key)
+    return analysis
+  })
 
   // Native drag-and-drop: starts a real OS drag so FL Studio accepts the drop
   ipcMain.on('drag:start', (event, payload: { filePath: string; iconPath?: string }) => {

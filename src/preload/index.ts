@@ -38,6 +38,11 @@ const api = {
 
   clearHistory: (): Promise<HistoryItem[]> => ipcRenderer.invoke('history:clear'),
 
+  analyzeHistory: (
+    id: string
+  ): Promise<{ bpm: number | null; key: string | null } | null> =>
+    ipcRenderer.invoke('history:analyze', id),
+
   // Native drag (one-way message, no response needed)
   startDrag: (filePath: string, iconPath?: string): void => {
     ipcRenderer.send('drag:start', { filePath, iconPath })

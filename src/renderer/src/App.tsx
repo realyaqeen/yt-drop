@@ -16,6 +16,8 @@ interface CompletedFile {
   filePath: string
   format: OutputFormat
   size: number
+  bpm?: number | null
+  key?: string | null
 }
 
 function App(): JSX.Element {
@@ -36,6 +38,7 @@ function App(): JSX.Element {
 
   const metaTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const taskIdRef = useRef<string | null>(null)
+  const lastTaskIdRef = useRef<string | null>(null)
   const formatRef = useRef<OutputFormat>(format)
   const qualityRef = useRef<Mp4Quality>(quality)
 
@@ -63,7 +66,13 @@ function App(): JSX.Element {
   // Listen to live events coming from the download engine
   useEffect(() => {
     const unsubscribe = window.api.onDownloadEvent((event) => {
-      if (event.taskId !== taskIdRef.current) return
+      // Analysis events are matched by the last completed task's id even after
+      // taskIdRef is cleared, so results still land in the completed card.
+      if (event.type === 'analysis') {
+        if (event.taskId !== lastTaskIdRef.current) return
+      } else if (event.taskId !== taskIdRef.current) {
+        return
+      }
 
       switch (event.type) {
         case 'status':
@@ -87,6 +96,16 @@ function App(): JSX.Element {
             size: event.size
           })
           // The main process already saved the item; refresh the list
+          window.api
+            .listHistory()
+            .then(setHistory)
+            .catch(() => {})
+          break
+        case 'analysis':
+          // Background analysis finished for the last download.
+          setCompleted((prev) =>
+            prev ? { ...prev, bpm: event.bpm, key: event.key } : prev
+          )
           window.api
             .listHistory()
             .then(setHistory)
@@ -188,6 +207,7 @@ function App(): JSX.Element {
     }
 
     taskIdRef.current = result.taskId
+    lastTaskIdRef.current = result.taskId
   }
 
   const handleCancel = (): void => {
@@ -223,6 +243,22 @@ function App(): JSX.Element {
     if (confirm(t.clearHistoryConfirm)) {
       const next = await window.api.clearHistory()
       setHistory(next)
+    }
+  }
+
+  const handleAnalyze = async (id: string): Promise<void> => {
+    const analysis = await window.api.analyzeHistory(id)
+    if (analysis) {
+      setHistory((prev) =>
+        prev.map((h) => (h.id === id ? { ...h, bpm: analysis.bpm, key: analysis.key } : h))
+      )
+      if (completed && completed.filePath) {
+        // If the analyzed item is the currently shown completed card, sync it.
+        const match = history.find((h) => h.id === id)
+        if (match && match.filePath === completed.filePath) {
+          setCompleted((prev) => (prev ? { ...prev, bpm: analysis.bpm, key: analysis.key } : prev))
+        }
+      }
     }
   }
 
@@ -278,6 +314,9 @@ function App(): JSX.Element {
             iconPath={completedIcon || undefined}
             format={completed.format}
             size={completed.size}
+            bpm={completed.bpm}
+            key={completed.key}
+            analyzing={completed.bpm == null && !completed.key}
             onShowInFolder={() => window.api.showInFolder(completed.filePath)}
           />
         )}
@@ -295,6 +334,7 @@ function App(): JSX.Element {
         onRemove={handleRemoveHistory}
         onShowInFolder={(path) => window.api.showInFolder(path)}
         onClear={handleClearHistory}
+        onAnalyze={handleAnalyze}
       />
     </div>
   )

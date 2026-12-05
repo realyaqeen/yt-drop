@@ -52,6 +52,7 @@ export type DownloadEvent =
   | { taskId: string; type: 'status'; status: 'downloading' | 'converting' }
   | { taskId: string; type: 'progress'; percent: number; speed: string; eta: string }
   | { taskId: string; type: 'done'; filePath: string; fileName: string; size: number }
+  | { taskId: string; type: 'analysis'; bpm: number | null; key: string | null }
   | { taskId: string; type: 'error'; code: ErrorCode; detail?: string }
   | { taskId: string; type: 'cancelled' }
 
@@ -74,4 +75,6 @@ export interface HistoryItem {
   filePath: string
   size: number
   createdAt: string     // ISO
+  bpm?: number | null   // detected tempo (filled after analysis)
+  key?: string | null   // detected musical key (e.g. "A minor")
 }

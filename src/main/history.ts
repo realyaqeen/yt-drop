@@ -47,3 +47,18 @@ export function clearHistory(): HistoryItem[] {
   store.set('items', [])
   return []
 }
+
+// Attach BPM / key to an existing history entry (in place).
+export function updateAnalysis(
+  id: string,
+  bpm: number | null,
+  key: string | null
+): HistoryItem | null {
+  const current = store.get('items')
+  const idx = current.findIndex((i) => i.id === id)
+  if (idx === -1) return null
+  const next = [...current]
+  next[idx] = { ...next[idx], bpm, key }
+  store.set('items', next)
+  return next[idx]
+}

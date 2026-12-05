@@ -46,6 +46,11 @@ interface Strings {
   dragHistoryToFl: string
   dragFileAnywhere: string
   languageName: string
+  analyzing: string
+  analyzingShort: string
+  keyLabel: string
+  noKey: string
+  reanalyze: string
 }
 
 const en: Strings = {
@@ -80,7 +85,12 @@ const en: Strings = {
   deleteFile: 'Delete file',
   dragHistoryToFl: 'Drag to FL Studio',
   dragFileAnywhere: 'Drag the file anywhere',
-  languageName: 'English'
+  languageName: 'English',
+  analyzing: 'Analyzing audio…',
+  analyzingShort: 'Analyzing',
+  keyLabel: 'Key',
+  noKey: 'No key',
+  reanalyze: 'Analyze'
 }
 
 const ar: Strings = {
@@ -115,7 +125,12 @@ const ar: Strings = {
   deleteFile: 'حذف الملف',
   dragHistoryToFl: 'اسحب الصورة لـ FL Studio',
   dragFileAnywhere: 'اسحب الملف لأي مكان',
-  languageName: 'العربية'
+  languageName: 'العربية',
+  analyzing: 'جاري تحليل الصوت…',
+  analyzingShort: 'بيتم التحليل',
+  keyLabel: 'المقام',
+  noKey: 'مفيش مقام',
+  reanalyze: 'تحليل'
 }
 
 const dictionaries: Record<Language, Strings> = { en, ar }

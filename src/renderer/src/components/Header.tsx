@@ -6,7 +6,7 @@ function Header(): JSX.Element {
   return (
     <header className="header">
       <div className="logo" aria-hidden="true">
-        ▾
+        ▼
       </div>
       <h1 className="brand">{t.brand}</h1>
       <button
