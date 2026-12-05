@@ -1,0 +1,36 @@
+appId: com.realyaqeen.ytdrop
+productName: YT DROP
+copyright: Copyright © 2026 realyaqeen
+
+directories:
+  output: release
+  buildResources: build
+
+# Only ship the built app, not the source code
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!resources/**'
+  - '!electron.vite.config.{js,ts,mjs,cjs}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+  - '!{README.md,AGENTS.md,CHANGELOG.md}'
+
+# Copy yt-dlp and FFmpeg next to the app so paths.ts finds them
+# at process.resourcesPath/bin in the packaged build
+extraResources:
+  - from: resources/bin
+    to: bin
+    filter:
+      - yt-dlp.exe
+      - ffmpeg.exe
+
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+
+portable:
+  artifactName: YT-DROP-${version}-portable.exe
+
+npmRebuild: false

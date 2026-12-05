@@ -311,7 +311,6 @@ proc.on('close', async (code) => {
         fileName,
         size: stats.size
       })
-      send({ taskId, type: 'done', filePath: finalPath, fileName, size: stats.size })
     } catch {
       send({ taskId, type: 'error', code: 'OUTPUT_MISSING' })
     }
