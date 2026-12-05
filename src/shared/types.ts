@@ -22,6 +22,10 @@ export type ErrorCode =
   | 'OUTPUT_MISSING'
   | 'UNKNOWN'
 
+// Video resolution cap for MP4. 'best' keeps the highest available.
+export const MP4_QUALITIES = ['best', '2160', '1440', '1080', '720', '480', '360'] as const
+export type Mp4Quality = (typeof MP4_QUALITIES)[number]
+
 export interface VideoMeta {
   id: string
   title: string
@@ -33,6 +37,7 @@ export interface VideoMeta {
 export interface StartDownloadRequest {
   url: string
   format: OutputFormat
+  quality?: Mp4Quality
   title: string
   videoId: string
   uploader: string
@@ -50,10 +55,11 @@ export type DownloadEvent =
   | { taskId: string; type: 'error'; code: ErrorCode; detail?: string }
   | { taskId: string; type: 'cancelled' }
 
-export const FORMAT_OPTIONS: { value: OutputFormat; label: string; hint: string }[] = [
-  { value: 'mp3', label: 'MP3', hint: 'Audio' },
-  { value: 'wav', label: 'WAV', hint: 'Audio · lossless' },
-  { value: 'mp4', label: 'MP4', hint: 'Video' }
+// Labels/hints are rendered by the renderer's i18n layer; only values live here.
+export const FORMAT_OPTIONS: { value: OutputFormat }[] = [
+  { value: 'mp3' },
+  { value: 'wav' },
+  { value: 'mp4' }
 ]
 
 export interface HistoryItem {

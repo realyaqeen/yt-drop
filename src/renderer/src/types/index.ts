@@ -6,7 +6,8 @@ export type {
   HistoryItem,
   StartDownloadRequest,
   StartDownloadResult,
-  DownloadEvent
+  DownloadEvent,
+  Mp4Quality
 } from '@shared/types'
 
-export { FORMAT_OPTIONS } from '@shared/types'
+export { FORMAT_OPTIONS, MP4_QUALITIES } from '@shared/types'

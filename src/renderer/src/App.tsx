@@ -7,9 +7,9 @@ import HistoryPanel from './components/HistoryPanel'
 import VideoCard from './components/VideoCard'
 import CompletedCard from './components/CompletedCard'
 import OutputDirBar from './components/OutputDirBar'
-import { DownloadStatus, HistoryItem, OutputFormat, VideoMeta } from './types'
+import { DownloadStatus, HistoryItem, Mp4Quality, OutputFormat, VideoMeta } from './types'
 import { isYouTubeUrl, normalizeYouTubeUrl } from './utils/youtube'
-import { errorMessage } from './utils/errors'
+import { useI18n } from './i18n'
 
 interface CompletedFile {
   fileName: string
@@ -19,8 +19,10 @@ interface CompletedFile {
 }
 
 function App(): JSX.Element {
+  const { t, fmtError } = useI18n()
   const [url, setUrl] = useState('')
   const [format, setFormat] = useState<OutputFormat>('mp3')
+  const [quality, setQuality] = useState<Mp4Quality>('best')
   const [status, setStatus] = useState<DownloadStatus>('idle')
   const [progress, setProgress] = useState(0)
   const [speed, setSpeed] = useState('')
@@ -35,6 +37,7 @@ function App(): JSX.Element {
   const metaTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const taskIdRef = useRef<string | null>(null)
   const formatRef = useRef<OutputFormat>(format)
+  const qualityRef = useRef<Mp4Quality>(quality)
 
   const isValid = isYouTubeUrl(url)
   const busy = status === 'fetching' || status === 'downloading' || status === 'converting'
@@ -42,6 +45,10 @@ function App(): JSX.Element {
   useEffect(() => {
     formatRef.current = format
   }, [format])
+
+  useEffect(() => {
+    qualityRef.current = quality
+  }, [quality])
 
   // Load the saved output folder once at startup
   useEffect(() => {
@@ -88,7 +95,7 @@ function App(): JSX.Element {
         case 'error':
           taskIdRef.current = null
           setStatus('error')
-          setDownloadError(errorMessage(event.code))
+          setDownloadError(fmtError(event.code))
           break
         case 'cancelled':
           taskIdRef.current = null
@@ -101,7 +108,8 @@ function App(): JSX.Element {
     })
 
     return unsubscribe
-  }, [])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fmtError])
 
   // Fetch metadata 600ms after the user stops typing a valid URL
   useEffect(() => {
@@ -121,7 +129,7 @@ function App(): JSX.Element {
         setMetaError(null)
       } else {
         setMeta(null)
-        setMetaError(result.error ?? 'مش قادر يجيب معلومات الفيديو')
+        setMetaError(result.error ?? t.fetchingMeta)
       }
       setStatus('idle')
     }, 600)
@@ -164,6 +172,7 @@ function App(): JSX.Element {
     const result = await window.api.startDownload({
       url: cleanUrl,
       format,
+      quality,
       title: meta.title,
       videoId: meta.id,
       uploader: meta.uploader,
@@ -174,7 +183,7 @@ function App(): JSX.Element {
     if (!result.ok) {
       taskIdRef.current = null
       setStatus('error')
-      setDownloadError(errorMessage(result.code))
+      setDownloadError(fmtError(result.code))
       return
     }
 
@@ -211,7 +220,7 @@ function App(): JSX.Element {
   }
 
   const handleClearHistory = async (): Promise<void> => {
-    if (confirm('مسح كل السجل؟ الملفات نفسها هتفضل على الجهاز.')) {
+    if (confirm(t.clearHistoryConfirm)) {
       const next = await window.api.clearHistory()
       setHistory(next)
     }
@@ -235,13 +244,19 @@ function App(): JSX.Element {
           onClear={handleReset}
         />
 
-        {status === 'fetching' && <div className="meta-loading">جاري جلب معلومات الفيديو…</div>}
+        {status === 'fetching' && <div className="meta-loading">{t.fetchingMeta}</div>}
 
         {metaError && status === 'idle' && <div className="meta-error">{metaError}</div>}
 
         {meta && status !== 'fetching' && <VideoCard meta={meta} />}
 
-        <FormatSelector value={format} disabled={busy} onChange={setFormat} />
+        <FormatSelector
+          value={format}
+          quality={quality}
+          disabled={busy}
+          onChange={setFormat}
+          onQualityChange={setQuality}
+        />
 
         <DownloadButton
           status={status}

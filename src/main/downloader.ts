@@ -10,6 +10,7 @@ import { cacheThumbnail } from './thumbnailCache'
 import type {
   DownloadEvent,
   ErrorCode,
+  Mp4Quality,
   OutputFormat,
   StartDownloadRequest,
   StartDownloadResult
@@ -39,7 +40,7 @@ function send(event: DownloadEvent): void {
   }
 }
 
-function formatArgs(format: OutputFormat): string[] {
+function formatArgs(format: OutputFormat, quality?: Mp4Quality): string[] {
   // --embed-thumbnail: embed cover art inside the file (ID3 for MP3, atom for MP4)
   // --embed-metadata: title, artist, upload date
   // --convert-thumbnails jpg: FL Studio and most players expect JPG inside the tag
@@ -63,8 +64,14 @@ function formatArgs(format: OutputFormat): string[] {
         '--embed-metadata'
       ]
     case 'mp4':
+      // Cap the video height at the chosen quality. 'best' keeps the highest.
+      // The height filter applies only to the video stream; the audio stream is chosen separately.
+      const heightFilter = quality && quality !== 'best' ? `[height<=${quality}]` : ''
+      const videoSelector = heightFilter
+        ? `bv*[ext=mp4]${heightFilter}+ba[ext=m4a]/b[ext=mp4]${heightFilter}/bv*${heightFilter}+ba/b`
+        : 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b'
       return [
-        '-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
+        '-f', videoSelector,
         '--merge-output-format', 'mp4',
         '--embed-thumbnail',
         '--embed-metadata'
@@ -153,7 +160,7 @@ export function startDownload(req: StartDownloadRequest): StartDownloadResult {
     return { ok: false, code: 'FFMPEG_MISSING' }
   }
 
-  const key = `${url}|${req.format}`
+  const key = `${url}|${req.format}|${req.quality ?? 'best'}`
   if (activeKeys.has(key)) {
     return { ok: false, code: 'DUPLICATE' }
   }
@@ -172,7 +179,7 @@ export function startDownload(req: StartDownloadRequest): StartDownloadResult {
   )
 
   const args = [
-    ...formatArgs(req.format),
+    ...formatArgs(req.format, req.quality),
     '--no-playlist',
     '--newline',
     '--no-warnings',

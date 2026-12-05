@@ -1,3 +1,5 @@
+import { useI18n } from '../i18n'
+
 interface OutputDirBarProps {
   dir: string
   disabled: boolean
@@ -6,6 +8,8 @@ interface OutputDirBarProps {
 }
 
 function OutputDirBar({ dir, disabled, onChange, onOpen }: OutputDirBarProps): JSX.Element {
+  const { t } = useI18n()
+
   return (
     <div className="outdir-bar">
       <button type="button" className="outdir-path" onClick={onOpen} title={dir}>
@@ -13,7 +17,7 @@ function OutputDirBar({ dir, disabled, onChange, onOpen }: OutputDirBarProps): J
         <span className="outdir-text">{dir || '…'}</span>
       </button>
       <button type="button" className="outdir-change" onClick={onChange} disabled={disabled}>
-        تغيير
+        {t.changeDir}
       </button>
     </div>
   )

@@ -1,5 +1,7 @@
 import DraggableFile from './DraggableFile'
 import { OutputFormat } from '../types'
+import { formatSize } from '../i18n'
+import { useI18n } from '../i18n'
 
 interface CompletedCardProps {
   fileName: string
@@ -10,12 +12,6 @@ interface CompletedCardProps {
   onShowInFolder: () => void
 }
 
-function formatSize(bytes: number): string {
-  if (bytes <= 0) return ''
-  const mb = bytes / 1024 / 1024
-  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`
-}
-
 function CompletedCard({
   fileName,
   filePath,
@@ -24,12 +20,14 @@ function CompletedCard({
   size,
   onShowInFolder
 }: CompletedCardProps): JSX.Element {
+  const { t } = useI18n()
+
   return (
     <DraggableFile
       filePath={filePath}
       iconPath={iconPath}
       className="completed-card"
-      title="اسحب لـ FL Studio"
+      title={t.dragToFl}
     >
       <div className="completed-badge">✓</div>
 
@@ -39,7 +37,7 @@ function CompletedCard({
         </p>
         <p className="completed-sub">
           {format.toUpperCase()}
-          {size > 0 ? ` · ${formatSize(size)}` : ''} · اسحب للخارج
+          {size > 0 ? ` · ${formatSize(size)}` : ''} · {t.dragOut}
         </p>
       </div>
 
@@ -51,7 +49,7 @@ function CompletedCard({
           onShowInFolder()
         }}
       >
-        فتح المجلد
+        {t.openFolder}
       </button>
     </DraggableFile>
   )

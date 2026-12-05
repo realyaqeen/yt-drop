@@ -1,4 +1,5 @@
 import { DownloadStatus } from '../types'
+import { useI18n } from '../i18n'
 
 interface DownloadButtonProps {
   status: DownloadStatus
@@ -21,13 +22,14 @@ function DownloadButton({
   onCancel,
   onReset
 }: DownloadButtonProps): JSX.Element {
+  const { t, fmtPercent, fmtRemaining } = useI18n()
   const busy = status === 'downloading' || status === 'converting'
 
   if (busy) {
     const label =
       status === 'converting'
-        ? 'جاري التحويل…'
-        : `${Math.round(progress)}%`
+        ? t.converting
+        : fmtPercent(progress)
 
     return (
       <div className="download-wrap">
@@ -39,7 +41,7 @@ function DownloadButton({
             />
             <span className="download-label">{label}</span>
           </div>
-          <button type="button" className="cancel-btn" onClick={onCancel} title="Cancel">
+          <button type="button" className="cancel-btn" onClick={onCancel} title={t.cancel}>
             ✕
           </button>
         </div>
@@ -47,7 +49,7 @@ function DownloadButton({
           <div className="download-meta">
             {speed}
             {speed && eta ? ' · ' : ''}
-            {eta ? `باقي ${eta}` : ''}
+            {eta ? fmtRemaining(eta) : ''}
           </div>
         )}
       </div>
@@ -57,7 +59,7 @@ function DownloadButton({
   if (status === 'done') {
     return (
       <button type="button" className="download-btn is-done" onClick={onReset}>
-        <span className="download-label">تحميل جديد</span>
+        <span className="download-label">{t.newDownload}</span>
       </button>
     )
   }
@@ -66,7 +68,7 @@ function DownloadButton({
     return (
       <button type="button" className="download-btn is-error" onClick={onReset}>
         <span className="download-label">
-          {status === 'cancelled' ? 'اتلغى · جرّب تاني' : 'فشل · جرّب تاني'}
+          {status === 'cancelled' ? t.cancelledRetry : t.failedRetry}
         </span>
       </button>
     )
@@ -74,7 +76,7 @@ function DownloadButton({
 
   return (
     <button type="button" className="download-btn" disabled={!canStart} onClick={onStart}>
-      <span className="download-label">DOWNLOAD</span>
+      <span className="download-label">{t.download}</span>
     </button>
   )
 }
