@@ -1,3 +1,4 @@
+import { app, shell, BrowserWindow, ipcMain, clipboard } from 'electron'
 import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 
@@ -41,6 +42,7 @@ function createWindow(): void {
 app.whenReady().then(() => {
   // Simple health check used by the renderer to confirm the bridge works
   ipcMain.handle('app:ping', () => 'ok')
+    ipcMain.handle('clipboard:readText', () => clipboard.readText())
 
   createWindow()
 

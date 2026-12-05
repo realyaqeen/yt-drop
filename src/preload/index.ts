@@ -1,9 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
 // The safe API exposed to the React side.
-// We will add download, convert, history, and drag functions here later.
+// Download, history, and drag functions will be added in later phases.
 const api = {
-  ping: (): Promise<string> => ipcRenderer.invoke('app:ping')
+  ping: (): Promise<string> => ipcRenderer.invoke('app:ping'),
+  readClipboard: (): Promise<string> => ipcRenderer.invoke('clipboard:readText')
 }
 
 try {

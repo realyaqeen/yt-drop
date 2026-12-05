@@ -53,8 +53,9 @@ YT DROP is a minimal Windows desktop app to download YouTube media (that the use
 
 ## Current Status
 
-- Phase 2 complete: project foundation, secure window, working preload bridge (`app:ping`).
-- Next: Phase 3 (main UI + format selector).
+• Phase 2 complete: project foundation, secure window, working preload bridge.
+• Phase 3 complete: main UI (URL input with validation, format selector, download button states, empty history panel). Download is a temporary simulation in App.tsx.
+• Next: Phase 4 (metadata + thumbnail retrieval via yt-dlp).
 
 ## Phases
 
