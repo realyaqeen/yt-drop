@@ -420,3 +420,134 @@ button:disabled {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
+
+/* Download extras */
+.download-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.download-meta {
+  font-size: 11px;
+  color: var(--muted);
+  text-align: center;
+  direction: rtl;
+}
+
+.download-progress.is-indeterminate {
+  width: 40%;
+  animation: slide 1.1s ease-in-out infinite;
+}
+
+@keyframes slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+/* Completed file card */
+.completed-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(46, 204, 113, 0.08);
+  border: 1px solid rgba(46, 204, 113, 0.3);
+  border-radius: var(--radius);
+}
+
+.completed-badge {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--success);
+  color: #06210f;
+  font-weight: 700;
+}
+
+.completed-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.completed-name {
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.completed-sub {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.completed-action {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--panel-2);
+  color: var(--muted);
+  direction: rtl;
+}
+
+.completed-action:hover {
+  background: var(--border-strong);
+  color: var(--text);
+}
+
+/* Output directory bar */
+.outdir-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.outdir-path {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--muted);
+  text-align: left;
+}
+
+.outdir-path:hover {
+  color: var(--text);
+}
+
+.outdir-icon {
+  flex-shrink: 0;
+}
+
+.outdir-text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  direction: ltr;
+}
+
+.outdir-change {
+  flex-shrink: 0;
+  font-size: 11px;
+  padding: 5px 10px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--muted);
+}
+
+.outdir-change:hover:not(:disabled) {
+  background: var(--border-strong);
+  color: var(--text);
+}

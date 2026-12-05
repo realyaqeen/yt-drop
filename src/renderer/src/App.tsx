@@ -5,40 +5,113 @@ import FormatSelector from './components/FormatSelector'
 import DownloadButton from './components/DownloadButton'
 import HistoryPanel from './components/HistoryPanel'
 import VideoCard from './components/VideoCard'
+import CompletedCard from './components/CompletedCard'
+import OutputDirBar from './components/OutputDirBar'
 import { DownloadStatus, HistoryItem, OutputFormat, VideoMeta } from './types'
-import { isYouTubeUrl } from './utils/youtube'
+import { isYouTubeUrl, normalizeYouTubeUrl } from './utils/youtube'
+import { errorMessage } from './utils/errors'
+
+interface CompletedFile {
+  fileName: string
+  filePath: string
+  format: OutputFormat
+  size: number
+}
 
 function App(): JSX.Element {
   const [url, setUrl] = useState('')
   const [format, setFormat] = useState<OutputFormat>('mp3')
   const [status, setStatus] = useState<DownloadStatus>('idle')
   const [progress, setProgress] = useState(0)
+  const [speed, setSpeed] = useState('')
+  const [eta, setEta] = useState('')
   const [meta, setMeta] = useState<VideoMeta | null>(null)
   const [metaError, setMetaError] = useState<string | null>(null)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
+  const [completed, setCompleted] = useState<CompletedFile | null>(null)
+  const [outputDir, setOutputDir] = useState('')
   const [history] = useState<HistoryItem[]>([])
-  const simTimer = useRef<number | null>(null)
+
   const metaTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const taskIdRef = useRef<string | null>(null)
+  const formatRef = useRef<OutputFormat>(format)
 
   const isValid = isYouTubeUrl(url)
   const busy = status === 'fetching' || status === 'downloading' || status === 'converting'
 
+  useEffect(() => {
+    formatRef.current = format
+  }, [format])
+
+  // Load the saved output folder once at startup
+  useEffect(() => {
+    window.api.getOutputDir().then(setOutputDir).catch(() => setOutputDir(''))
+  }, [])
+
+  // Listen to live events coming from the download engine
+  useEffect(() => {
+    const unsubscribe = window.api.onDownloadEvent((event) => {
+      if (event.taskId !== taskIdRef.current) return
+
+      switch (event.type) {
+        case 'status':
+          setStatus(event.status)
+          break
+        case 'progress':
+          setProgress(event.percent)
+          setSpeed(event.speed)
+          setEta(event.eta)
+          break
+        case 'done':
+          taskIdRef.current = null
+          setStatus('done')
+          setProgress(100)
+          setSpeed('')
+          setEta('')
+          setCompleted({
+            fileName: event.fileName,
+            filePath: event.filePath,
+            format: formatRef.current,
+            size: event.size
+          })
+          break
+        case 'error':
+          taskIdRef.current = null
+          setStatus('error')
+          setDownloadError(errorMessage(event.code))
+          break
+        case 'cancelled':
+          taskIdRef.current = null
+          setStatus('cancelled')
+          setProgress(0)
+          setSpeed('')
+          setEta('')
+          break
+      }
+    })
+
+    return unsubscribe
+  }, [])
+
   // Fetch metadata 600ms after the user stops typing a valid URL
   useEffect(() => {
     if (metaTimer.current) clearTimeout(metaTimer.current)
+    if (status === 'downloading' || status === 'converting' || status === 'done') return
+
     setMeta(null)
     setMetaError(null)
 
-    if (!isValid || busy) return
+    if (!isValid) return
 
     metaTimer.current = setTimeout(async () => {
       setStatus('fetching')
       const result = await window.api.fetchMeta(url)
       if (result.ok && result.data) {
-        setMeta(result.data as VideoMeta)
+        setMeta(result.data)
         setMetaError(null)
       } else {
-        setMetaError(result.error ?? 'Could not fetch video info')
         setMeta(null)
+        setMetaError(result.error ?? 'مش قادر يجيب معلومات الفيديو')
       }
       setStatus('idle')
     }, 600)
@@ -46,7 +119,7 @@ function App(): JSX.Element {
     return () => {
       if (metaTimer.current) clearTimeout(metaTimer.current)
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [url, isValid])
 
   const handlePasteButton = useCallback(async () => {
@@ -65,45 +138,57 @@ function App(): JSX.Element {
     return () => document.removeEventListener('paste', onPaste)
   }, [busy])
 
-  const clearSim = (): void => {
-    if (simTimer.current !== null) {
-      window.clearInterval(simTimer.current)
-      simTimer.current = null
-    }
-  }
+  const handleStart = async (): Promise<void> => {
+    if (!meta) return
+    const cleanUrl = normalizeYouTubeUrl(url)
+    if (!cleanUrl) return
 
-  // TEMPORARY simulation — replaced by real yt-dlp engine in Phase 5
-  const handleStart = (): void => {
-    setStatus('downloading')
+    setDownloadError(null)
+    setCompleted(null)
     setProgress(0)
-    simTimer.current = window.setInterval(() => {
-      setProgress((p) => {
-        if (p >= 100) {
-          clearSim()
-          setStatus('converting')
-          window.setTimeout(() => setStatus('done'), 900)
-          return 100
-        }
-        return p + 4
-      })
-    }, 80)
+    setSpeed('')
+    setEta('')
+    setStatus('downloading')
+
+    const result = await window.api.startDownload({
+      url: cleanUrl,
+      format,
+      title: meta.title
+    })
+
+    if (!result.ok) {
+      taskIdRef.current = null
+      setStatus('error')
+      setDownloadError(errorMessage(result.code))
+      return
+    }
+
+    taskIdRef.current = result.taskId
   }
 
   const handleCancel = (): void => {
-    clearSim()
-    setStatus('cancelled')
+    if (taskIdRef.current) {
+      window.api.cancelDownload(taskIdRef.current)
+    }
   }
 
   const handleReset = (): void => {
-    clearSim()
+    taskIdRef.current = null
     setStatus('idle')
     setProgress(0)
+    setSpeed('')
+    setEta('')
     setUrl('')
     setMeta(null)
     setMetaError(null)
+    setDownloadError(null)
+    setCompleted(null)
   }
 
-  useEffect(() => clearSim, [])
+  const handleChangeDir = async (): Promise<void> => {
+    const chosen = await window.api.chooseOutputDir()
+    if (chosen) setOutputDir(chosen)
+  }
 
   return (
     <div className="app">
@@ -119,32 +204,44 @@ function App(): JSX.Element {
           onClear={handleReset}
         />
 
-        {/* Show spinner while fetching metadata */}
-        {status === 'fetching' && (
-          <div className="meta-loading">جاري جلب معلومات الفيديو…</div>
-        )}
+        {status === 'fetching' && <div className="meta-loading">جاري جلب معلومات الفيديو…</div>}
 
-        {/* Show error if metadata fetch failed */}
-        {metaError && status === 'idle' && (
-          <div className="meta-error">{metaError}</div>
-        )}
+        {metaError && status === 'idle' && <div className="meta-error">{metaError}</div>}
 
-        {/* Show video info card when metadata is ready */}
-        {meta && status !== 'fetching' && (
-          <VideoCard meta={meta} />
-        )}
+        {meta && status !== 'fetching' && <VideoCard meta={meta} />}
 
         <FormatSelector value={format} disabled={busy} onChange={setFormat} />
 
         <DownloadButton
           status={status}
           progress={progress}
+          speed={speed}
+          eta={eta}
           canStart={isValid && !!meta && status === 'idle'}
           onStart={handleStart}
           onCancel={handleCancel}
           onReset={handleReset}
         />
+
+        {downloadError && <div className="meta-error">{downloadError}</div>}
+
+        {completed && status === 'done' && (
+          <CompletedCard
+            fileName={completed.fileName}
+            filePath={completed.filePath}
+            format={completed.format}
+            size={completed.size}
+            onShowInFolder={() => window.api.showInFolder(completed.filePath)}
+          />
+        )}
       </main>
+
+      <OutputDirBar
+        dir={outputDir}
+        disabled={busy}
+        onChange={handleChangeDir}
+        onOpen={() => window.api.openOutputDir()}
+      />
 
       <HistoryPanel items={history} />
     </div>

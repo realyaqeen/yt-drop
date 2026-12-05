@@ -2,46 +2,54 @@ import { DownloadStatus } from '../types'
 
 interface DownloadButtonProps {
   status: DownloadStatus
-  progress: number // 0-100
+  progress: number
+  speed: string
+  eta: string
   canStart: boolean
   onStart: () => void
   onCancel: () => void
   onReset: () => void
 }
 
-const LABELS: Record<DownloadStatus, string> = {
-  idle: 'DOWNLOAD',
-  fetching: 'Fetching info…',
-  downloading: 'Downloading',
-  converting: 'Converting…',
-  done: 'DONE',
-  error: 'Failed · Try again',
-  cancelled: 'Cancelled · Try again'
-}
-
 function DownloadButton({
   status,
   progress,
+  speed,
+  eta,
   canStart,
   onStart,
   onCancel,
   onReset
 }: DownloadButtonProps): JSX.Element {
-  const busy = status === 'fetching' || status === 'downloading' || status === 'converting'
+  const busy = status === 'downloading' || status === 'converting'
 
   if (busy) {
+    const label =
+      status === 'converting'
+        ? 'جاري التحويل…'
+        : `${Math.round(progress)}%`
+
     return (
-      <div className="download-row">
-        <div className="download-btn is-busy" aria-live="polite">
-          <div className="download-progress" style={{ width: `${progress}%` }} />
-          <span className="download-label">
-            {LABELS[status]}
-            {status === 'downloading' ? ` ${Math.round(progress)}%` : ''}
-          </span>
+      <div className="download-wrap">
+        <div className="download-row">
+          <div className="download-btn is-busy" aria-live="polite">
+            <div
+              className={`download-progress ${status === 'converting' ? 'is-indeterminate' : ''}`}
+              style={status === 'converting' ? undefined : { width: `${progress}%` }}
+            />
+            <span className="download-label">{label}</span>
+          </div>
+          <button type="button" className="cancel-btn" onClick={onCancel} title="Cancel">
+            ✕
+          </button>
         </div>
-        <button type="button" className="cancel-btn" onClick={onCancel} title="Cancel">
-          ✕
-        </button>
+        {status === 'downloading' && (speed || eta) && (
+          <div className="download-meta">
+            {speed}
+            {speed && eta ? ' · ' : ''}
+            {eta ? `باقي ${eta}` : ''}
+          </div>
+        )}
       </div>
     )
   }
@@ -49,7 +57,7 @@ function DownloadButton({
   if (status === 'done') {
     return (
       <button type="button" className="download-btn is-done" onClick={onReset}>
-        <span className="download-label">✓ DONE · New download</span>
+        <span className="download-label">تحميل جديد</span>
       </button>
     )
   }
@@ -57,14 +65,16 @@ function DownloadButton({
   if (status === 'error' || status === 'cancelled') {
     return (
       <button type="button" className="download-btn is-error" onClick={onReset}>
-        <span className="download-label">{LABELS[status]}</span>
+        <span className="download-label">
+          {status === 'cancelled' ? 'اتلغى · جرّب تاني' : 'فشل · جرّب تاني'}
+        </span>
       </button>
     )
   }
 
   return (
     <button type="button" className="download-btn" disabled={!canStart} onClick={onStart}>
-      <span className="download-label">{LABELS.idle}</span>
+      <span className="download-label">DOWNLOAD</span>
     </button>
   )
 }

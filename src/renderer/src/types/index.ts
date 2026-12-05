@@ -1,35 +1,22 @@
-export type OutputFormat = 'mp3' | 'wav' | 'mp4'
+export type {
+  OutputFormat,
+  DownloadStatus,
+  ErrorCode,
+  VideoMeta,
+  StartDownloadRequest,
+  StartDownloadResult,
+  DownloadEvent
+} from '@shared/types'
 
-export type DownloadStatus =
-  | 'idle'
-  | 'fetching'
-  | 'downloading'
-  | 'converting'
-  | 'done'
-  | 'error'
-  | 'cancelled'
-
-export interface VideoMeta {
-  id: string
-  title: string
-  thumbnail: string
-  duration: number
-  uploader: string
-}
+export { FORMAT_OPTIONS } from '@shared/types'
 
 export interface HistoryItem {
   id: string
   title: string
   thumbnail: string
-  format: OutputFormat
-  status: DownloadStatus
+  format: import('@shared/types').OutputFormat
+  status: import('@shared/types').DownloadStatus
   fileName: string
   filePath: string
   createdAt: string
 }
-
-export const FORMAT_OPTIONS: { value: OutputFormat; label: string; hint: string }[] = [
-  { value: 'mp3', label: 'MP3', hint: 'Audio' },
-  { value: 'wav', label: 'WAV', hint: 'Audio · lossless' },
-  { value: 'mp4', label: 'MP4', hint: 'Video' }
-]

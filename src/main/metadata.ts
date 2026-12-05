@@ -1,6 +1,13 @@
 import { spawn } from 'child_process'
-import { join } from 'path'
-import { app } from 'electron'
+import { getBinPath } from './paths'
+
+export interface VideoMeta {
+  id: string
+  title: string
+  thumbnail: string
+  duration: number
+  uploader: string
+}
 
 // Locate yt-dlp.exe: next to the binary in production, in resources/bin in dev
 function getYtDlpPath(): string {
@@ -30,8 +37,8 @@ export interface MetaError {
 
 export function fetchVideoMeta(url: string): Promise<MetaResult | MetaError> {
   return new Promise((resolve) => {
-    const ytdlp = getYtDlpPath()
-
+    const ytdlp = getBinPath('yt-dlp.exe')
+    
     // --dump-json: print metadata as JSON without downloading anything
     // --no-playlist: treat playlist URLs as single video
     // --socket-timeout 15: abort if network is slow

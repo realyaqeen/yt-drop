@@ -1,23 +1,45 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron'
+import type {
+  DownloadEvent,
+  StartDownloadRequest,
+  StartDownloadResult,
+  VideoMeta
+} from '@shared/types'
 
 const api = {
-  ping: (): Promise<string> =>
-    ipcRenderer.invoke('app:ping'),
+  ping: (): Promise<string> => ipcRenderer.invoke('app:ping'),
 
-  readClipboard: (): Promise<string> =>
-    ipcRenderer.invoke('clipboard:readText'),
+  readClipboard: (): Promise<string> => ipcRenderer.invoke('clipboard:readText'),
 
-  fetchMeta: (url: string): Promise<{
-    ok: boolean
-    data?: {
-      id: string
-      title: string
-      thumbnail: string
-      duration: number
-      uploader: string
+  fetchMeta: (
+    url: string
+  ): Promise<{ ok: boolean; data?: VideoMeta; error?: string }> =>
+    ipcRenderer.invoke('meta:fetch', url),
+
+  startDownload: (req: StartDownloadRequest): Promise<StartDownloadResult> =>
+    ipcRenderer.invoke('download:start', req),
+
+  cancelDownload: (taskId: string): Promise<boolean> =>
+    ipcRenderer.invoke('download:cancel', taskId),
+
+  getOutputDir: (): Promise<string> => ipcRenderer.invoke('settings:getOutputDir'),
+
+  chooseOutputDir: (): Promise<string | null> =>
+    ipcRenderer.invoke('settings:chooseOutputDir'),
+
+  showInFolder: (filePath: string): Promise<boolean> =>
+    ipcRenderer.invoke('file:showInFolder', filePath),
+
+  openOutputDir: (): Promise<boolean> => ipcRenderer.invoke('file:openOutputDir'),
+
+  // Subscribe to live download events. Returns an unsubscribe function.
+  onDownloadEvent: (callback: (event: DownloadEvent) => void): (() => void) => {
+    const listener = (_e: IpcRendererEvent, data: DownloadEvent): void => callback(data)
+    ipcRenderer.on('download:event', listener)
+    return () => {
+      ipcRenderer.removeListener('download:event', listener)
     }
-    error?: string
-  }> => ipcRenderer.invoke('meta:fetch', url)
+  }
 }
 
 try {

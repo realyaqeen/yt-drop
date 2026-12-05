@@ -52,10 +52,33 @@ YT DROP is a minimal Windows desktop app to download YouTube media (that the use
 - In packaging they must be included via electron-builder `extraResources` and located at runtime through `process.resourcesPath`.
 
 ## Current Status
-Phase 2 complete: project foundation, secure window, working preload bridge.
-Phase 3 complete: main UI (URL input with validation, format selector, download button states, empty history panel).
-Phase 4 complete: real metadata fetching via yt-dlp --dump-json in src/main/metadata.ts, exposed over IPC channel meta:fetch, rendered by VideoCard.tsx. Download itself is still a temporary simulation in App.tsx.
-Next: Phase 5 (real download + FFmpeg conversion engine with live progress).
+Current Status
+
+• Phase 2 complete: project foundation, secure window, working preload bridge.
+• Phase 3 complete: main UI (URL input with validation, format selector, download button states, empty history panel).
+• Phase 4 complete: real metadata via yt-dlp --dump-json (src/main/metadata.ts, IPC meta:fetch).
+• Phase 5 complete: real download + conversion engine.
+  • src/shared/types.ts is the single source of truth for types shared by main, preload and renderer (alias @shared).
+  • src/main/downloader.ts spawns yt-dlp with --progress-template and --print after_move:filepath, parses stdout line by line, emits download:event to the renderer, and kills the process tree with taskkill /t on cancel.
+  • src/main/fileManager.ts sanitizes file names and appends " (2)", " (3)" so files are never overwritten.
+  • src/main/settings.ts persists the output folder with electron-store.
+  • src/main/paths.ts resolves yt-dlp.exe / ffmpeg.exe in dev and packaged mode.
+  • Error codes are produced in main and translated to Arabic in src/renderer/src/utils/errors.ts.
+• Next: Phase 6 (download history + persistence), then Phase 7 (native Windows drag-and-drop).
+
+IPC Channels
+
+Channel	Direction	Purpose
+app:ping	invoke	Health check
+clipboard:readText	invoke	Read clipboard for the Paste button
+meta:fetch	invoke	Fetch video metadata without downloading
+download:start	invoke	Start a download, returns taskId
+download:cancel	invoke	Cancel a running task
+download:event	main → renderer	Live status, progress, done, error, cancelled
+settings:getOutputDir	invoke	Current output folder
+settings:chooseOutputDir	invoke	Folder picker, persists choice
+file:showInFolder	invoke	Reveal a file in Explorer
+file:openOutputDir	invoke	Open the output folder
 
 ## Phases
 
