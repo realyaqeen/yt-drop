@@ -1,5 +1,4 @@
 import { app, shell, BrowserWindow, ipcMain, clipboard } from 'electron'
-import { app, shell, BrowserWindow, ipcMain } from 'electron'
 import { join } from 'path'
 
 function createWindow(): void {
