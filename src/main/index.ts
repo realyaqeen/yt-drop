@@ -1,12 +1,13 @@
 import { app, shell, BrowserWindow, ipcMain, clipboard } from 'electron'
 import { join } from 'path'
+import { fetchVideoMeta } from './metadata'
 
 function createWindow(): void {
   const mainWindow = new BrowserWindow({
     width: 420,
-    height: 640,
+    height: 680,
     minWidth: 380,
-    minHeight: 560,
+    minHeight: 580,
     show: false,
     autoHideMenuBar: true,
     resizable: true,
@@ -24,13 +25,11 @@ function createWindow(): void {
     mainWindow.show()
   })
 
-  // Open external links in the user's browser, not inside the app
   mainWindow.webContents.setWindowOpenHandler((details) => {
     shell.openExternal(details.url)
     return { action: 'deny' }
   })
 
-  // Load the renderer: dev server in development, built file in production
   if (process.env['ELECTRON_RENDERER_URL']) {
     mainWindow.loadURL(process.env['ELECTRON_RENDERER_URL'])
   } else {
@@ -39,9 +38,16 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  // Simple health check used by the renderer to confirm the bridge works
+  // Health check
   ipcMain.handle('app:ping', () => 'ok')
-    ipcMain.handle('clipboard:readText', () => clipboard.readText())
+
+  // Read clipboard text safely
+  ipcMain.handle('clipboard:readText', () => clipboard.readText())
+
+  // Fetch video metadata without downloading
+  ipcMain.handle('meta:fetch', async (_event, url: string) => {
+    return fetchVideoMeta(url)
+  })
 
   createWindow()
 

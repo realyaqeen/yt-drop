@@ -13,7 +13,8 @@ export interface VideoMeta {
   id: string
   title: string
   thumbnail: string
-  duration?: number // seconds
+  duration: number
+  uploader: string
 }
 
 export interface HistoryItem {
@@ -24,7 +25,7 @@ export interface HistoryItem {
   status: DownloadStatus
   fileName: string
   filePath: string
-  createdAt: string // ISO date
+  createdAt: string
 }
 
 export const FORMAT_OPTIONS: { value: OutputFormat; label: string; hint: string }[] = [

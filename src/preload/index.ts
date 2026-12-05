@@ -1,10 +1,23 @@
 import { contextBridge, ipcRenderer } from 'electron'
 
-// The safe API exposed to the React side.
-// Download, history, and drag functions will be added in later phases.
 const api = {
-  ping: (): Promise<string> => ipcRenderer.invoke('app:ping'),
-  readClipboard: (): Promise<string> => ipcRenderer.invoke('clipboard:readText')
+  ping: (): Promise<string> =>
+    ipcRenderer.invoke('app:ping'),
+
+  readClipboard: (): Promise<string> =>
+    ipcRenderer.invoke('clipboard:readText'),
+
+  fetchMeta: (url: string): Promise<{
+    ok: boolean
+    data?: {
+      id: string
+      title: string
+      thumbnail: string
+      duration: number
+      uploader: string
+    }
+    error?: string
+  }> => ipcRenderer.invoke('meta:fetch', url)
 }
 
 try {

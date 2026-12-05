@@ -21,3 +21,15 @@ Requirements
 Setup
 
 npm install
+
+External Binaries (required, not committed)
+
+Download these and place them in resources/bin/:
+
+File	Source
+yt-dlp.exe	https://github.com/yt-dlp/yt-dlp/releases/latest
+ffmpeg.exe	https://www.gyan.dev/ffmpeg/builds/ (release essentials build)
+
+Verify:
+
+.\resources\bin\yt-dlp.exe --version

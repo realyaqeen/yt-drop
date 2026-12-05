@@ -52,10 +52,10 @@ YT DROP is a minimal Windows desktop app to download YouTube media (that the use
 - In packaging they must be included via electron-builder `extraResources` and located at runtime through `process.resourcesPath`.
 
 ## Current Status
-
-• Phase 2 complete: project foundation, secure window, working preload bridge.
-• Phase 3 complete: main UI (URL input with validation, format selector, download button states, empty history panel). Download is a temporary simulation in App.tsx.
-• Next: Phase 4 (metadata + thumbnail retrieval via yt-dlp).
+Phase 2 complete: project foundation, secure window, working preload bridge.
+Phase 3 complete: main UI (URL input with validation, format selector, download button states, empty history panel).
+Phase 4 complete: real metadata fetching via yt-dlp --dump-json in src/main/metadata.ts, exposed over IPC channel meta:fetch, rendered by VideoCard.tsx. Download itself is still a temporary simulation in App.tsx.
+Next: Phase 5 (real download + FFmpeg conversion engine with live progress).
 
 ## Phases
 
