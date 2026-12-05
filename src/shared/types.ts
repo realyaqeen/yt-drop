@@ -34,8 +34,11 @@ export interface StartDownloadRequest {
   url: string
   format: OutputFormat
   title: string
+  videoId: string
+  uploader: string
+  thumbnail: string
+  duration: number
 }
-
 export type StartDownloadResult =
   | { ok: true; taskId: string }
   | { ok: false; code: ErrorCode; detail?: string }
@@ -52,3 +55,17 @@ export const FORMAT_OPTIONS: { value: OutputFormat; label: string; hint: string 
   { value: 'wav', label: 'WAV', hint: 'Audio · lossless' },
   { value: 'mp4', label: 'MP4', hint: 'Video' }
 ]
+
+export interface HistoryItem {
+  id: string            // unique id
+  videoId: string       // YouTube video id (for thumbnail cache)
+  title: string
+  uploader: string
+  thumbnail: string     // remote YouTube url (for history list display)
+  thumbnailLocal: string // local cached jpg (for drag icon)
+  format: OutputFormat
+  fileName: string
+  filePath: string
+  size: number
+  createdAt: string     // ISO
+}

@@ -1,9 +1,10 @@
-import { app, shell, dialog, BrowserWindow, ipcMain, clipboard } from 'electron'
+import { app, shell, dialog, BrowserWindow, ipcMain, clipboard, nativeImage } from 'electron'
 import { join } from 'path'
 import { existsSync } from 'fs'
 import { fetchVideoMeta } from './metadata'
 import { startDownload, cancelDownload, cancelAll } from './downloader'
 import { getOutputDir, setOutputDir } from './settings'
+import { listHistory, removeHistory, clearHistory } from './history'
 import type { StartDownloadRequest } from '@shared/types'
 
 let mainWindow: BrowserWindow | null = null
@@ -98,6 +99,43 @@ app.whenReady().then(() => {
   ipcMain.handle('file:openOutputDir', () => {
     shell.openPath(getOutputDir())
     return true
+  })
+
+  // History
+  ipcMain.handle('history:list', () => listHistory())
+
+  ipcMain.handle('history:remove', (_event, id: string, deleteFile: boolean) => {
+    if (typeof id !== 'string') return []
+    return removeHistory(id, Boolean(deleteFile))
+  })
+
+  ipcMain.handle('history:clear', () => clearHistory())
+
+  // Native drag-and-drop: starts a real OS drag so FL Studio accepts the drop
+  ipcMain.on('drag:start', (event, payload: { filePath: string; iconPath?: string }) => {
+    if (!payload || typeof payload.filePath !== 'string') return
+    if (!existsSync(payload.filePath)) return
+
+    let icon =
+      payload.iconPath && existsSync(payload.iconPath)
+        ? nativeImage.createFromPath(payload.iconPath)
+        : nativeImage.createEmpty()
+
+    if (icon.isEmpty()) {
+      // Electron requires a non-empty icon; use a tiny transparent placeholder
+      icon = nativeImage.createFromDataURL(
+        'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII='
+      )
+    } else {
+      // Keep the drag ghost small
+      icon = icon.resize({ width: 64, quality: 'good' })
+    }
+
+    try {
+      event.sender.startDrag({ file: payload.filePath, icon })
+    } catch (err) {
+      console.error('startDrag failed:', err)
+    }
   })
 
   createWindow()

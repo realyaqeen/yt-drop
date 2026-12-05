@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, IpcRendererEvent } from 'electron'
 import type {
   DownloadEvent,
+  HistoryItem,
   StartDownloadRequest,
   StartDownloadResult,
   VideoMeta
@@ -11,9 +12,7 @@ const api = {
 
   readClipboard: (): Promise<string> => ipcRenderer.invoke('clipboard:readText'),
 
-  fetchMeta: (
-    url: string
-  ): Promise<{ ok: boolean; data?: VideoMeta; error?: string }> =>
+  fetchMeta: (url: string): Promise<{ ok: boolean; data?: VideoMeta; error?: string }> =>
     ipcRenderer.invoke('meta:fetch', url),
 
   startDownload: (req: StartDownloadRequest): Promise<StartDownloadResult> =>
@@ -24,13 +23,25 @@ const api = {
 
   getOutputDir: (): Promise<string> => ipcRenderer.invoke('settings:getOutputDir'),
 
-  chooseOutputDir: (): Promise<string | null> =>
-    ipcRenderer.invoke('settings:chooseOutputDir'),
+  chooseOutputDir: (): Promise<string | null> => ipcRenderer.invoke('settings:chooseOutputDir'),
 
   showInFolder: (filePath: string): Promise<boolean> =>
     ipcRenderer.invoke('file:showInFolder', filePath),
 
   openOutputDir: (): Promise<boolean> => ipcRenderer.invoke('file:openOutputDir'),
+
+  // History
+  listHistory: (): Promise<HistoryItem[]> => ipcRenderer.invoke('history:list'),
+
+  removeHistory: (id: string, deleteFile = false): Promise<HistoryItem[]> =>
+    ipcRenderer.invoke('history:remove', id, deleteFile),
+
+  clearHistory: (): Promise<HistoryItem[]> => ipcRenderer.invoke('history:clear'),
+
+  // Native drag (one-way message, no response needed)
+  startDrag: (filePath: string, iconPath?: string): void => {
+    ipcRenderer.send('drag:start', { filePath, iconPath })
+  },
 
   // Subscribe to live download events. Returns an unsubscribe function.
   onDownloadEvent: (callback: (event: DownloadEvent) => void): (() => void) => {

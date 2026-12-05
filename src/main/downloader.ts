@@ -5,6 +5,8 @@ import { BrowserWindow } from 'electron'
 import { getBinPath, binaryExists } from './paths'
 import { getOutputDir } from './settings'
 import { sanitizeFileName, buildUniqueBaseName } from './fileManager'
+import { addHistory } from './history'
+import { cacheThumbnail } from './thumbnailCache'
 import type {
   DownloadEvent,
   ErrorCode,
@@ -38,17 +40,34 @@ function send(event: DownloadEvent): void {
 }
 
 function formatArgs(format: OutputFormat): string[] {
+  // --embed-thumbnail: embed cover art inside the file (ID3 for MP3, atom for MP4)
+  // --embed-metadata: title, artist, upload date
+  // --convert-thumbnails jpg: FL Studio and most players expect JPG inside the tag
+  // WAV does not support embedded cover art, so it is skipped there.
   switch (format) {
     case 'mp3':
-      return ['-f', 'bestaudio/best', '-x', '--audio-format', 'mp3', '--audio-quality', '0']
+      return [
+        '-f', 'bestaudio/best',
+        '-x',
+        '--audio-format', 'mp3',
+        '--audio-quality', '0',
+        '--embed-thumbnail',
+        '--embed-metadata',
+        '--convert-thumbnails', 'jpg'
+      ]
     case 'wav':
-      return ['-f', 'bestaudio/best', '-x', '--audio-format', 'wav']
+      return [
+        '-f', 'bestaudio/best',
+        '-x',
+        '--audio-format', 'wav',
+        '--embed-metadata'
+      ]
     case 'mp4':
       return [
-        '-f',
-        'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
-        '--merge-output-format',
-        'mp4'
+        '-f', 'bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b',
+        '--merge-output-format', 'mp4',
+        '--embed-thumbnail',
+        '--embed-metadata'
       ]
   }
 }
@@ -238,8 +257,8 @@ export function startDownload(req: StartDownloadRequest): StartDownloadResult {
     send({ taskId, type: 'error', code: 'YTDLP_MISSING', detail: err.message })
   })
 
-  proc.on('close', (code) => {
-    if (stdoutBuffer.trim()) handleLine(stdoutBuffer)
+proc.on('close', async (code) => {
+        if (stdoutBuffer.trim()) handleLine(stdoutBuffer)
     tasks.delete(taskId)
     activeKeys.delete(key)
 
@@ -265,7 +284,33 @@ export function startDownload(req: StartDownloadRequest): StartDownloadResult {
         send({ taskId, type: 'error', code: 'OUTPUT_MISSING' })
         return
       }
-      const fileName = finalPath.split('\\').pop() ?? finalPath
+            const fileName = finalPath.split('\\').pop() ?? finalPath
+
+      // Cache the thumbnail locally (used as drag icon and history image)
+      const thumbLocal = await cacheThumbnail(req.videoId, req.thumbnail)
+
+      const historyItem = {
+        id: randomUUID(),
+        videoId: req.videoId,
+        title: req.title,
+        uploader: req.uploader,
+        thumbnail: req.thumbnail,
+        thumbnailLocal: thumbLocal,
+        format: req.format,
+        fileName,
+        filePath: finalPath,
+        size: stats.size,
+        createdAt: new Date().toISOString()
+      }
+
+      addHistory(historyItem)
+      send({
+        taskId,
+        type: 'done',
+        filePath: finalPath,
+        fileName,
+        size: stats.size
+      })
       send({ taskId, type: 'done', filePath: finalPath, fileName, size: stats.size })
     } catch {
       send({ taskId, type: 'error', code: 'OUTPUT_MISSING' })

@@ -30,7 +30,7 @@ function App(): JSX.Element {
   const [downloadError, setDownloadError] = useState<string | null>(null)
   const [completed, setCompleted] = useState<CompletedFile | null>(null)
   const [outputDir, setOutputDir] = useState('')
-  const [history] = useState<HistoryItem[]>([])
+  const [history, setHistory] = useState<HistoryItem[]>([])
 
   const metaTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const taskIdRef = useRef<string | null>(null)
@@ -46,6 +46,11 @@ function App(): JSX.Element {
   // Load the saved output folder once at startup
   useEffect(() => {
     window.api.getOutputDir().then(setOutputDir).catch(() => setOutputDir(''))
+  }, [])
+
+  // Load persisted history on startup
+  useEffect(() => {
+    window.api.listHistory().then(setHistory).catch(() => setHistory([]))
   }, [])
 
   // Listen to live events coming from the download engine
@@ -74,6 +79,11 @@ function App(): JSX.Element {
             format: formatRef.current,
             size: event.size
           })
+          // The main process already saved the item; refresh the list
+          window.api
+            .listHistory()
+            .then(setHistory)
+            .catch(() => {})
           break
         case 'error':
           taskIdRef.current = null
@@ -127,6 +137,7 @@ function App(): JSX.Element {
     if (text) setUrl(text.trim())
   }, [])
 
+  // Global Ctrl+V: paste even when the input is not focused
   useEffect(() => {
     const onPaste = (e: ClipboardEvent): void => {
       const target = e.target as HTMLElement | null
@@ -153,7 +164,11 @@ function App(): JSX.Element {
     const result = await window.api.startDownload({
       url: cleanUrl,
       format,
-      title: meta.title
+      title: meta.title,
+      videoId: meta.id,
+      uploader: meta.uploader,
+      thumbnail: meta.thumbnail,
+      duration: meta.duration
     })
 
     if (!result.ok) {
@@ -189,6 +204,22 @@ function App(): JSX.Element {
     const chosen = await window.api.chooseOutputDir()
     if (chosen) setOutputDir(chosen)
   }
+
+  const handleRemoveHistory = async (id: string, deleteFile: boolean): Promise<void> => {
+    const next = await window.api.removeHistory(id, deleteFile)
+    setHistory(next)
+  }
+
+  const handleClearHistory = async (): Promise<void> => {
+    if (confirm('مسح كل السجل؟ الملفات نفسها هتفضل على الجهاز.')) {
+      const next = await window.api.clearHistory()
+      setHistory(next)
+    }
+  }
+
+  const completedIcon = completed
+    ? history.find((h) => h.filePath === completed.filePath)?.thumbnailLocal
+    : undefined
 
   return (
     <div className="app">
@@ -229,6 +260,7 @@ function App(): JSX.Element {
           <CompletedCard
             fileName={completed.fileName}
             filePath={completed.filePath}
+            iconPath={completedIcon || undefined}
             format={completed.format}
             size={completed.size}
             onShowInFolder={() => window.api.showInFolder(completed.filePath)}
@@ -243,7 +275,12 @@ function App(): JSX.Element {
         onOpen={() => window.api.openOutputDir()}
       />
 
-      <HistoryPanel items={history} />
+      <HistoryPanel
+        items={history}
+        onRemove={handleRemoveHistory}
+        onShowInFolder={(path) => window.api.showInFolder(path)}
+        onClear={handleClearHistory}
+      />
     </div>
   )
 }
