@@ -1,6 +1,6 @@
 {
   "name": "yt-drop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Minimal YouTube media downloader for Windows",
   "main": "./out/main/index.js",
   "author": "YAQEEN",
