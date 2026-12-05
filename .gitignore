@@ -1,0 +1,26 @@
+Dependencies
+node_modules/
+
+Build output
+out/
+dist/
+release/
+
+Binaries (downloaded separately, not committed)
+resources/bin/*.exe
+
+Logs
+*.log
+npm-debug.log*
+
+Environment / secrets
+.env
+.env.*
+
+OS files
+Thumbs.db
+.DS_Store
+
+Editor
+.vscode/*
+!.vscode/extensions.json
